@@ -201,7 +201,7 @@ public class TaskQueue {
     if(("paused".equals(current)||"cancelled".equals(current)||"completed".equals(current))&&!current.equals(state))return;
     task.put("state",state).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);
     if("completed".equals(state))task.remove("messages");
-    Store.write(file,task.toString(),false);log(id,"task-state",task.optString("title")+" · "+detail,state);
+    Store.write(file,task.toString(),false);log(id,"task-state",task.optString("title"),state);
     if("completed".equals(state)){new TaskScheduler(context).cancel(id);releaseDependents(id);}
     if("cancelled".equals(state)){new TaskScheduler(context).cancel(id);blockDependents(id);}
   }
