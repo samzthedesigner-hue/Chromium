@@ -410,12 +410,10 @@ public class PluginManager {
         for(int j=0;j<tools.length();j++){
           JSONObject tool=tools.getJSONObject(j);String original=tool.optString("name");
           if(!mcpToolName(id,original).equals(toolName))continue;
-          JSONObject annotations=tool.optJSONObject("annotations");
-          boolean readOnly=annotations!=null&&annotations.optBoolean("readOnlyHint",false);
-          if(background&&!readOnly)throw new Exception("Background research may only call MCP tools explicitly marked read-only.");
-          String key=manifest.optString("credentialKey","");
-          String credential=key.isEmpty()?"":new VaultStore(context).get(key);
-          return McpClient.callTool(manifest,credential,original,args);
+          String permission=permissionForTool(toolName);
+          if("deny".equals(permission))throw new Exception("This MCP tool is blocked by its permission setting.");
+          if(background&&!"read".equals(permission))throw new Exception("Background research can use only MCP tools explicitly granted read permission.");
+          return McpClient.callTool(manifest,credentialsFor(manifest),original,args);
         }
       }
       throw new Exception("Installed MCP tool not found.");
