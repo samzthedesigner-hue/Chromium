@@ -58,21 +58,21 @@ public class MainActivity extends Activity {
    .setPositiveButton("Search catalogue",(d,w)->{String query=q.getText().toString();new Thread(()->{
     try{
      JSONArray results=new PluginManager(this,store).searchResults(query);
-     if(results.length()==0){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("No adapter results").setMessage("No matching results were found. Try a more specific service or API name.").setPositiveButton("Close",null).show());return;}
+     if(results.length()==0){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("No MCP server results").setMessage("No matching results were found. Try a more specific service or API name.").setPositiveButton("Close",null).show());return;}
      String[] rows=new String[results.length()];
      for(int i=0;i<results.length();i++){JSONObject item=results.getJSONObject(i);rows[i]=item.optString("title")+"\n"+item.optString("url");}
      runOnUiThread(()->new AlertDialog.Builder(this).setTitle("MCP catalogue · select to install").setItems(rows,(x,index)->{
       JSONObject item=results.optJSONObject(index);if(item==null)return;
       String url=item.optString("url"),title=item.optString("title");
-      new AlertDialog.Builder(this).setTitle(title).setMessage(url+"\n\nInstall only adapter manifests from sources you trust. The manifest declares HTTPS API actions; it cannot execute downloaded code.")
-       .setPositiveButton("Install adapter",(a,z)->new Thread(()->{
+      new AlertDialog.Builder(this).setTitle(title).setMessage(item.optString("description","")+"\n\nRemote MCP endpoint: "+url+"\n\nChromium connects using Streamable HTTP and does not download or execute server code locally.")
+       .setPositiveButton("Install plugin",(a,z)->new Thread(()->{
         try{JSONObject installed=new PluginManager(this,store).installMcpSearchResult(item);runOnUiThread(()->status.setText("Installed plugin: "+installed.optString("name",installed.optString("id"))+" · "+installed.optJSONArray("tools").length()+" tools"+(installed.has("discoveryError")?" · bind Vault credentials and refresh tools":"")));}
         catch(Exception e){runOnUiThread(()->status.setText("Install failed: "+e.getMessage()));}
        }).start())
        .setNeutralButton("Copy URL",(a,z)->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("Adapter manifest URL",url));status.setText("Manifest URL copied.");})
        .setNegativeButton("Back",null).show();
      }).setNegativeButton("Close",null).show());
-    }catch(Exception e){runOnUiThread(()->status.setText("Adapter search failed: "+e.getMessage()));}
+    }catch(Exception e){runOnUiThread(()->status.setText("Plugin search failed: "+e.getMessage()));}
    }).start();})
    .setNeutralButton("Install manifest",(d,w)->{String manifestUrl=u.getText().toString().trim();new Thread(()->{
     try{JSONObject m=new PluginManager(this,store).install(manifestUrl);runOnUiThread(()->status.setText("Installed adapter: "+m.optString("name",m.optString("id"))));}
@@ -105,7 +105,25 @@ public class MainActivity extends Activity {
    else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
   }).setNegativeButton("Close",null).show();
  }
- private void bindAdapterCredential(String id){String[] names=new VaultStore(this).names();if(names.length==0){status.setText("Save a credential in Vault before binding it to an adapter.");vault();return;}new AlertDialog.Builder(this).setTitle("Choose Vault credential").setItems(names,(d,i)->new AlertDialog.Builder(this).setMessage("Bind \""+names[i]+"\" to this adapter? The secret stays encrypted in Vault but will be sent to the adapter HTTPS endpoint when its authenticated action runs.").setPositiveButton("Bind",(x,y)->{try{PluginManager manager=new PluginManager(this,store);manager.bindCredential(id,names[i]);status.setText("Vault credential bound to plugin.");File manifest=store.safe(store.plugins,id+".json");JSONObject saved=new JSONObject(Store.read(manifest));if("mcp".equals(saved.optString("kind"))){JSONObject refreshed=manager.refreshMcpTools(id);status.setText("Vault credential bound · discovered "+refreshed.optJSONArray("tools").length()+" MCP tools.");}}catch(Exception e){status.setText("Could not bind credential: "+e.getMessage());}}).setNegativeButton("Cancel",null).show()).setNegativeButton("Cancel",null).show();}
+ private void bindAdapterCredential(String id){
+  String[] names=new VaultStore(this).names();
+  if(names.length==0){status.setText("Save a credential in Vault before binding it to a plugin.");vault();return;}
+  new AlertDialog.Builder(this).setTitle("Choose Vault credential").setItems(names,(d,i)->
+    new AlertDialog.Builder(this).setMessage("Bind \\""+names[i]+"\\" to this plugin? The secret stays encrypted in Vault and is sent only to its configured HTTPS endpoint when an authenticated action runs.")
+      .setPositiveButton("Bind",(x,y)->{
+        PluginManager manager=new PluginManager(this,store);
+        try{manager.bindCredential(id,names[i]);status.setText("Vault credential bound to plugin.");}
+        catch(Exception e){status.setText("Could not bind credential: "+e.getMessage());return;}
+        File manifest;
+        try{manifest=store.safe(store.plugins,id+".json");JSONObject saved=new JSONObject(Store.read(manifest));
+          if("mcp".equals(saved.optString("kind"))){status.setText("Discovering authenticated MCP tools…");new Thread(()->{
+            try{JSONObject refreshed=manager.refreshMcpTools(id);runOnUiThread(()->status.setText("Vault credential bound · discovered "+refreshed.optJSONArray("tools").length()+" MCP tools."));}
+            catch(Exception e){runOnUiThread(()->status.setText("Credential saved; MCP discovery failed: "+e.getMessage()));}
+          },"Chromium-MCP-Discovery").start();}
+        }catch(Exception e){status.setText("Credential saved; adapter refresh failed: "+e.getMessage());}
+      }).setNegativeButton("Cancel",null).show()
+  ).setNegativeButton("Cancel",null).show();
+ }
  private void vault(){LinearLayout b=new LinearLayout(this);b.setOrientation(1);EditText n=field(b,"Credential name (e.g. github)","");EditText v=field(b,"Secret / API token","");v.setInputType(129);new AlertDialog.Builder(this).setTitle("Secure Vault").setView(b).setPositiveButton("Save",(d,w)->{try{new VaultStore(this).put(n.getText().toString().trim(),v.getText().toString());status.setText("Credential encrypted and saved.");}catch(Exception e){status.setText("Vault error: "+e.getMessage());}}).setNeutralButton("List saved names",(d,w)->new AlertDialog.Builder(this).setTitle("Vault entries").setItems(new VaultStore(this).names(),(x,y)->new AlertDialog.Builder(this).setMessage("Delete credential "+new VaultStore(this).names()[y]+"?").setPositiveButton("Delete",(z,k)->new VaultStore(this).delete(new VaultStore(this).names()[y])).setNegativeButton("Cancel",null).show()).show()).setNegativeButton("Cancel",null).show();}
  private void showMemory(){try{JSONArray a=new MemoryStore(store).list();String[] rows=new String[a.length()];for(int i=0;i<a.length();i++)rows[i]=a.getJSONObject(i).optString("fact");new AlertDialog.Builder(this).setTitle("Persistent memory").setItems(rows,(d,i)->new AlertDialog.Builder(this).setMessage("Delete this memory?").setPositiveButton("Delete",(x,w)->{try{new MemoryStore(store).forget(a.getJSONObject(i).optString("id"));showMemory();}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show()).setNeutralButton("Consolidate duplicates",(d,w)->{try{int removed=new MemoryStore(store).consolidate();status.setText("Consolidated "+removed+" duplicate memory fact(s).");showMemory();}catch(Exception e){status.setText(e.getMessage());}}).setPositiveButton("Close",null).show();}catch(Exception e){status.setText(e.getMessage());}}
  private void applyInstalledVoice(){if(tts==null)return;String wanted=prefs.getString("tts_voice","");if(wanted.isEmpty())return;try{for(android.speech.tts.Voice v:tts.getVoices())if(wanted.equals(v.getName())){tts.setVoice(v);return;}}catch(Exception ignored){}}
