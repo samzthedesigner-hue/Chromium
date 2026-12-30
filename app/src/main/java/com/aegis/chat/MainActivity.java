@@ -145,9 +145,11 @@ public class MainActivity extends Activity {
     for(int i=0;i<tools.length();i++){JSONObject tool=tools.getJSONObject(i);rows[i]=tool.optString("name")+" — "+tool.optString("description","");}
     new AlertDialog.Builder(this).setTitle("MCP tool permissions").setItems(rows,(d,index)->{
       JSONObject tool=tools.optJSONObject(index);if(tool==null)return;
-      String toolName=tool.optString("name");
-      new AlertDialog.Builder(this).setTitle(toolName).setItems(new String[]{"Confirm every use","Allow automatically","Read-only background access","Deny"},(x,choice)->{
-        String permission=choice==0?"confirm":choice==1?"allow":choice==2?"read":"deny";
+      String toolName=tool.optString("name");JSONObject annotations=tool.optJSONObject("annotations");
+      boolean readOnly=annotations!=null&&annotations.optBoolean("readOnlyHint",false)&&!annotations.optBoolean("destructiveHint",false);
+      String[] choices=readOnly?new String[]{"Confirm every use","Allow automatically","Read-only background access","Deny"}:new String[]{"Confirm every use","Allow automatically","Deny"};
+      new AlertDialog.Builder(this).setTitle(toolName).setItems(choices,(x,choice)->{
+        String permission=readOnly?(choice==0?"confirm":choice==1?"allow":choice==2?"read":"deny"):(choice==0?"confirm":choice==1?"allow":"deny");
         try{new PluginManager(this,store).setToolPermission(id,toolName,permission);status.setText("Permission updated for "+toolName+".");}
         catch(Exception e){status.setText("Permission change rejected: "+e.getMessage());}
       }).setNegativeButton("Cancel",null).show();
@@ -162,7 +164,7 @@ public class MainActivity extends Activity {
     if("mcp".equals(manifest.optString("kind"))){
       JSONArray remoteHeaders=manifest.optJSONArray("remoteHeaders");
       java.util.ArrayList<String> headerNames=new java.util.ArrayList<>();
-      if(remoteHeaders!=null)for(int i=0;i<remoteHeaders.length();i++){JSONObject h=remoteHeaders.optJSONObject(i);if(h!=null){String header=h.optString("name","").trim();if(header.matches("[A-Za-z0-9-]{1,64}")&&!headerNames.contains(header))headerNames.add(header);}}
+      if(remoteHeaders!=null)for(int i=0;i<remoteHeaders.length();i++){JSONObject h=remoteHeaders.optJSONObject(i);if(h!=null){String header=h.optString("name","").trim();if(McpClient.isSafeCredentialHeader(header)&&!headerNames.contains(header))headerNames.add(header);}}
       if(headerNames.isEmpty())headerNames.add("Authorization");
       String[] headers=headerNames.toArray(new String[0]);
       new AlertDialog.Builder(this).setTitle("Choose authentication header").setItems(headers,(d,headerIndex)->
