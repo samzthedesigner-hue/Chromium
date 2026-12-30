@@ -58,12 +58,13 @@ public final class TaskWorker extends Worker {
         return Result.success();
       }
 
-      activeTaskId=id;
-      queue.update(id,"running","Executing");
-      notifyProgress("Working: "+task.optString("title"));
-      SharedPreferencesProvider preferences=new SharedPreferencesProvider(getApplicationContext());
       Agent agent=new Agent();
       activeAgent=agent;
+      activeTaskId=id;
+      queue.update(id,"running","Executing");
+      if(isStopped()||stopHandled)return Result.success();
+      notifyProgress("Working: "+task.optString("title"));
+      SharedPreferencesProvider preferences=new SharedPreferencesProvider(getApplicationContext());
       JSONArray history=new JSONArray().put(new JSONObject().put("role","user").put("content",task.optString("prompt")));
       JSONArray resume=task.optJSONArray("messages");
       Tools tools=new Tools(store,what->false,true);
