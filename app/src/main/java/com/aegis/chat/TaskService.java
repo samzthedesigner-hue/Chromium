@@ -113,6 +113,9 @@ public class TaskService extends Service {
             messages->queue.checkpoint(id,messages));
           activeAgent=null;activeTaskId=null;
 
+          if(id.equals(cancelledTaskId)||!store.safe(store.tasks,id+".json").isFile()){
+            queue.update(id,"cancelled","Cancelled by user.");cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;
+          }
           if("Stopped.".equals(result)) {
             queue.update(id,"cancelled","Cancelled by user.");
             cancelledTaskId=null;
