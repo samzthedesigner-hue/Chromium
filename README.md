@@ -8,9 +8,9 @@ Open with Android Studio or run `gradle assembleDebug assembleRelease`. The GitH
 ## Architecture
 - **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
 - **Native tools**: safe calculator, isolated JavaScript interpreter and restricted Python AST interpreter (no user-code imports, attributes, Java/Android, network or filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
-- **Library**: separate reusable private file store with metadata/hash index.
+- **Library**: separate reusable private file store with metadata/hash index, attachment chips/removal, import progress, and in-app image/audio/video/PDF previews.
 - **Memory**: separate persistent fact store.
-- **Tasks**: persistent queue, Android AlarmManager scheduling and foreground execution service. Android may defer background alarms under system power policy; no app-imposed daily task counter.
+- **Tasks**: persistent queue, Android AlarmManager scheduling, foreground notifications, saved agent/tool checkpoints, automatic continuation across reasoning batches, and retry after rate limits or errors. There is no app-imposed daily task counter; Android may defer alarms and enforce foreground-service limits.
 - **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
 - **Voice**: Android speech recognition and Android Text-to-Speech; no large bundled model assets. The system TTS voice depends on voices installed on the device, and users can choose among installed English voices.
 - **Audio attachments**: Android 13+ on-device speech recognition can transcribe compatible imported audio files using Android's audio-source input; availability depends on the device's installed recognizer. Video audio is extracted locally where its codec/container is supported. Older Android versions retain microphone dictation but cannot use this file-input path.
