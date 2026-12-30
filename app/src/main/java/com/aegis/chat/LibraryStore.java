@@ -100,7 +100,7 @@ private String epub(File f)throws Exception{
 private String readZipEntry(ZipInputStream z,byte[] buf,int max)throws Exception{
   ByteArrayOutputStream out=new ByteArrayOutputStream();int n,total=0;while((n=z.read(buf))!=-1){total+=n;if(total>max)throw new IOException("Office document XML entry exceeds the indexing limit.");out.write(buf,0,n);}return out.toString("UTF-8");
 }
-private String decodeXml(String s){return s.replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\\\"").replace("&apos;","'");}
+private String decodeXml(String s){return s.replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"").replace("&apos;","'");}
  private String docx(File f)throws Exception{
   StringBuilder out=new StringBuilder();
   try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){
