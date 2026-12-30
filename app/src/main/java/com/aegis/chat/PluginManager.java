@@ -186,7 +186,26 @@ public class PluginManager {
   }
 
   public JSONArray searchResults(String query)throws Exception{
-    return McpClient.discover(query);
+    if(query==null||query.trim().isEmpty())throw new Exception("Enter a plugin, adapter or MCP server search query.");
+    JSONArray results=new JSONArray();
+    try{
+      JSONArray mcp=McpClient.discover(query);
+      for(int i=0;i<mcp.length()&&results.length()<20;i++)results.put(mcp.getJSONObject(i));
+    }catch(Exception ignored){}
+    try{
+      JSONArray rest=NativeResearch.searchResults(query+" HTTPS API adapter manifest JSON integration");
+      for(int i=0;i<rest.length()&&results.length()<30;i++){
+        JSONObject item=rest.getJSONObject(i).put("kind","rest");
+        results.put(item);
+      }
+    }catch(Exception searchError){if(results.length()==0)throw searchError;}
+    return results;
+  }
+
+  public JSONObject installFromSearchResult(JSONObject item)throws Exception{
+    if(item==null)throw new Exception("Invalid plugin catalogue result.");
+    if("mcp".equals(item.optString("kind")))return installMcpSearchResult(item);
+    return installFromSearchResult(item.optString("url"));
   }
 
   public JSONObject installFromSearchResult(String resultUrl)throws Exception{
