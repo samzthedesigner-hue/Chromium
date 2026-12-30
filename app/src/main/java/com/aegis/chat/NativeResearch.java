@@ -11,6 +11,7 @@ public final class NativeResearch{
 
  public static JSONArray searchResults(String query)throws Exception{
   if(query==null||query.trim().isEmpty())throw new Exception("Enter a search query.");
+  if(query.trim().length()>500)throw new Exception("Search query is limited to 500 characters.");
   String u="https://html.duckduckgo.com/html/?q="+URLEncoder.encode(query.trim(),"UTF-8");
   HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
   try{
@@ -47,9 +48,11 @@ public final class NativeResearch{
    else parsed=new URL(link);
    String host=parsed.getHost().toLowerCase(java.util.Locale.US);
    if(host.endsWith("duckduckgo.com")&&parsed.getQuery()!=null){
+    boolean destinationFound=false;
     for(String part:parsed.getQuery().split("&"))if(part.startsWith("uddg=")){
-     link=URLDecoder.decode(part.substring(5),"UTF-8");break;
+     link=URLDecoder.decode(part.substring(5),"UTF-8");destinationFound=true;break;
     }
+    if(!destinationFound)return "";
    }else link=parsed.toString();
    URL resolved=new URL(link);
    return ("https".equalsIgnoreCase(resolved.getProtocol())||"http".equalsIgnoreCase(resolved.getProtocol()))?resolved.toString():"";
