@@ -73,6 +73,49 @@ public class MainActivity extends Activity {
     }catch(Exception e){status.setText(e.getMessage());}
   }).setNegativeButton("Cancel",null).show();
  }
+ private void showAutonomySettings(){
+  AutonomyManager manager=new AutonomyManager(this);
+  String[] options={"Change autonomy mode","Manage tool permissions","Manage project permissions","Manage task permissions"};
+  String message="Current mode: "+manager.mode().toUpperCase(Locale.US)+"\n\nManual: approve every tool action; unattended tasks pause.\nAssisted: safe research tools run automatically; consequential actions require approval.\nAutonomous: explicitly allowed actions can run unattended.\nScheduled: queued schedules run under the same scoped permissions.";
+  new AlertDialog.Builder(this).setTitle("Autonomy controls").setMessage(message).setItems(options,(d,index)->{
+    if(index==0)chooseAutonomyMode(manager);else if(index==1)chooseToolPermission(manager);else if(index==2)chooseProjectPermission(manager);else chooseTaskPermission(manager);
+  }).setNegativeButton("Close",null).show();
+ }
+ private void chooseAutonomyMode(AutonomyManager manager){
+  String[] labels={"Manual","Assisted","Autonomous","Scheduled"};
+  String[] values={AutonomyManager.MANUAL,AutonomyManager.ASSISTED,AutonomyManager.AUTONOMOUS,AutonomyManager.SCHEDULED};
+  new AlertDialog.Builder(this).setTitle("Choose autonomy mode").setSingleChoiceItems(labels,java.util.Arrays.asList(values).indexOf(manager.mode()),(d,index)->{
+    try{manager.setMode(values[index]);status.setText("Autonomy mode set to "+labels[index]+".");d.dismiss();if(!AutonomyManager.MANUAL.equals(values[index]))status.append(" Resume tasks paused by Manual mode from the Tasks screen.");}
+    catch(Exception e){status.setText(e.getMessage());}
+  }).setNegativeButton("Cancel",null).show();
+ }
+ private void chooseToolPermission(AutonomyManager manager){
+  String[] tools={"memory_list","memory_consolidate","list_files","read_file","write_file","append_file","delete_file","fetch_url","web_search","image_search","save_image","calculate","run_code","csv_summary","csv_read","xlsx_read","xlsx_set_cell","csv_edit","docx_replace_text","json_query","library_search","ocr_file","pdf_info","pdf_rotate","pdf_merge","pdf_add_text","analyze_media","schedule_task","list_tasks","cancel_task","pause_task","resume_task","list_library","library_duplicates","library_folders","library_import_workspace","library_create_folder","library_list_folder","library_move_file","library_dedupe","remember","memory_forget"};
+  new AlertDialog.Builder(this).setTitle("Choose a built-in tool").setItems(tools,(d,index)->choosePermission(manager,"tool","",tools[index])).setNegativeButton("Close",null).show();
+ }
+ private void chooseProjectPermission(AutonomyManager manager){
+  EditText project=new EditText(this);project.setHint("Project name");
+  new AlertDialog.Builder(this).setTitle("Project permissions").setView(project).setPositiveButton("Next",(d,w)->{String name=project.getText().toString().trim();if(name.isEmpty()){status.setText("Enter a project name.");return;}chooseScopedTool(manager,"project",name);}).setNegativeButton("Cancel",null).show();
+ }
+ private void chooseTaskPermission(AutonomyManager manager){
+  try{JSONArray list=tasks.list();String[] labels=new String[list.length()];for(int i=0;i<list.length();i++){JSONObject t=list.getJSONObject(i);labels[i]=t.optString("title")+" · "+t.optString("id");}
+   new AlertDialog.Builder(this).setTitle("Choose a task").setItems(labels,(d,index)->{try{chooseScopedTool(manager,"task",list.getJSONObject(index).optString("id"));}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Close",null).show();
+  }catch(Exception e){status.setText(e.getMessage());}
+ }
+ private void chooseScopedTool(AutonomyManager manager,String scopeType,String scope){
+  EditText tool=new EditText(this);tool.setHint("Built-in tool name, e.g. web_search");
+  new AlertDialog.Builder(this).setTitle(scopeType+" tool permission").setView(tool).setPositiveButton("Next",(d,w)->choosePermission(manager,scopeType,scope,tool.getText().toString().trim())).setNegativeButton("Cancel",null).show();
+ }
+ private void choosePermission(AutonomyManager manager,String scopeType,String scope,String tool){
+  boolean readOnly=AutonomyManager.isReadOnlyTool(tool);
+  String[] choices=readOnly?new String[]{"Read (no approval)","Confirm each use","Allow automatically","Deny"}:new String[]{"Confirm each use","Allow automatically","Deny"};
+  new AlertDialog.Builder(this).setTitle(tool+" · "+scopeType).setItems(choices,(d,index)->{
+   String permission=readOnly?(index==0?"read":index==1?"confirm":index==2?"allow":"deny"):(index==0?"confirm":index==1?"allow":"deny");
+   try{if("tool".equals(scopeType))manager.setToolPermission(tool,permission);else if("project".equals(scopeType))manager.setProjectPermission(scope,tool,permission);else manager.setTaskPermission(scope,tool,permission);status.setText("Permission saved: "+scopeType+" "+scope+" · "+tool+" = "+permission);}
+   catch(Exception e){status.setText("Permission change rejected: "+e.getMessage());}
+  }).setNegativeButton("Cancel",null).show();
+ }
+
  private void showActivityLog(){
   try{
     JSONArray events=new ActivityLog(store).recent(120);String[] rows=new String[events.length()];
