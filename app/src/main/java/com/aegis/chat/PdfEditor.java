@@ -45,7 +45,7 @@ public final class PdfEditor {
     int turn=((degrees%360)+360)%360;
     if(turn!=90&&turn!=180&&turn!=270)throw new Exception("Rotation must be 90, 180 or 270 degrees.");
     File output=File.createTempFile("chromium-pdf-rotated-",".pdf",context.getCacheDir());
-    try(PDDocument doc=PDDocument.load(source)){
+    try(PDDocument doc=load(context,source)){
       if(pageIndex==-1){for(int i=0;i<doc.getNumberOfPages();i++)rotatePage(doc.getPage(i),turn);}
       else{if(pageIndex<0||pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF; use -1 for all pages.");rotatePage(doc.getPage(pageIndex),turn);}
       doc.save(output);return output;
@@ -72,7 +72,7 @@ public final class PdfEditor {
     if(text==null||text.trim().isEmpty()||text.length()>2000)throw new Exception("Overlay text must contain 1–2,000 characters.");
     if(!Float.isFinite(size)||!Float.isFinite(x)||!Float.isFinite(y)||size<6||size>72||x<0||y<0)throw new Exception("Font size must be 6–72 pt and coordinates must be finite and non-negative.");
     File output=File.createTempFile("chromium-pdf-annotated-",".pdf",context.getCacheDir());
-    try(PDDocument doc=PDDocument.load(source)){
+    try(PDDocument doc=load(context,source)){
       if(pageIndex<0||pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF.");
       PDPage page=doc.getPage(pageIndex);PDRectangle box=page.getMediaBox();
       if(x>box.getWidth()||y>box.getHeight())throw new Exception("Text position is outside the page.");
