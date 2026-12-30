@@ -15,7 +15,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class McpClient {
   private static final AtomicInteger IDS=new AtomicInteger(1);
   private static final String CURRENT_PROTOCOL="2026-07-28";
-  private static final String LEGACY_PROTOCOL="2025-11-25";
   private McpClient(){}
 
   public static JSONArray discover(String query)throws Exception{
