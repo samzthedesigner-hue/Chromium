@@ -261,6 +261,7 @@ public class PluginManager {
       .put("enabled",current.optBoolean("enabled",true))
       .put("installedAt",current.optLong("installedAt",System.currentTimeMillis()))
       .put("updatedAt",System.currentTimeMillis());
+    if(current.optJSONObject("permissions")!=null)fresh.put("permissions",current.optJSONObject("permissions"));
     Store.write(file,fresh.toString(),false);
     return fresh;
   }
