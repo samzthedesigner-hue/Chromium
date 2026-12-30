@@ -64,7 +64,7 @@ public class LibraryStore{
   return true;
  }
  public synchronized String readText(String name)throws Exception{
-  for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())return Store.read(idx);}
+  for(String suffix:new String[]{".txt",".analysis.txt",".ocr.txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())return Store.read(idx);}
   File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;
  }
  public synchronized void saveOcr(String name,String text)throws Exception{
@@ -79,7 +79,7 @@ public class LibraryStore{
   for(File file:list()){
     if(!file.isFile())continue;
     String name=file.getName(),lowerName=name.toLowerCase(java.util.Locale.US),body="";
-    for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){
+    for(String suffix:new String[]{".txt",".analysis.txt",".ocr.txt"}){
       File index=store.safe(store.indexes,name+suffix);
       if(index.exists()){body=Store.read(index);if(!body.isEmpty())break;}
     }
