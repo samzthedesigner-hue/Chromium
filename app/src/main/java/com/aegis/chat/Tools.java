@@ -40,7 +40,7 @@ public class Tools {
       .put("parameters",new JSONObject().put("type","object").put("properties",properties).put("required",new JSONArray().put("name").put("operation"))));
   }
   public String run(String name,String raw){
-    String resource="",summary="";try{JSONObject args=new JSONObject(raw==null||raw.isEmpty()?"{}":raw);resource=args.optString("name",args.optString("url",args.optString("id",args.optString("title",""))));if(resource.startsWith("https://")){try{java.net.URL u=new java.net.URL(resource);resource=u.getHost()+u.getPath();}catch(Exception ignored){resource="remote endpoint";}}java.util.Iterator<String> keys=args.keys();StringBuilder fields=new StringBuilder();while(keys.hasNext()){if(fields.length()>0)fields.append(",");fields.append(keys.next());}summary="parameter names: "+fields;}catch(Exception ignored){}
+    String resource="",summary="";try{JSONObject args=new JSONObject(raw==null||raw.isEmpty()?"{}":raw);resource=args.optString("name",args.optString("url",args.optString("id",args.optString("title",""))));if(resource.startsWith("https://")){try{java.net.URL u=new java.net.URL(resource);resource=u.getHost();}catch(Exception ignored){resource="remote endpoint";}}java.util.Iterator<String> keys=args.keys();StringBuilder fields=new StringBuilder();while(keys.hasNext()){if(fields.length()>0)fields.append(",");fields.append(keys.next());}summary="parameter names: "+fields;}catch(Exception ignored){}
     String permission=autonomy.permission(name,taskId,project);
     boolean inherited="inherit".equals(permission);
     if(!inherited&&"deny".equals(permission))return "Blocked by the current autonomy permission for "+name+".";
