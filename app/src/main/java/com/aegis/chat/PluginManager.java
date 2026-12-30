@@ -29,6 +29,7 @@ public class PluginManager {
     for(int i=0;i<adapters.length();i++) {
       JSONObject manifest=adapters.getJSONObject(i);
       if(!manifest.optBoolean("enabled",true))continue;
+      if("mcp".equals(manifest.optString("kind"))){addMcpToolDefinitions(definitions,manifest);continue;}
       JSONArray actions=manifest.optJSONArray("actions");
       if(actions==null)continue;
       String id=manifest.optString("id");
@@ -46,6 +47,76 @@ public class PluginManager {
             .put("parameters",schema)));
       }
     }
+  }
+
+
+  private void addMcpToolDefinitions(JSONArray definitions,JSONObject manifest)throws Exception{
+    JSONArray tools=manifest.optJSONArray("tools");if(tools==null)return;
+    String id=manifest.optString("id");
+    for(int i=0;i<tools.length();i++){
+      JSONObject tool=tools.optJSONObject(i);if(tool==null)continue;
+      String original=tool.optString("name","");if(original.isEmpty())continue;
+      JSONObject schema=tool.optJSONObject("inputSchema");
+      if(schema==null||!"object".equals(schema.optString("type","object")))
+        schema=new JSONObject().put("type","object").put("properties",new JSONObject());
+      String description=tool.optString("description","MCP server tool");
+      if(description.length()>500)description=description.substring(0,500);
+      definitions.put(new JSONObject().put("type","function").put("function",
+        new JSONObject().put("name",mcpToolName(id,original)).put("description",description)
+          .put("parameters",schema)));
+    }
+  }
+
+  private String mcpToolName(String id,String original)throws Exception{
+    String safe=original.replaceAll("[^A-Za-z0-9_-]","_");
+    if(safe.length()>24)safe=safe.substring(0,24);
+    byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(original.getBytes("UTF-8"));
+    StringBuilder suffix=new StringBuilder();for(int i=0;i<3;i++)suffix.append(String.format(Locale.US,"%02x",hash[i]));
+    return "mcp_"+id+"_"+safe+"_"+suffix;
+  }
+
+  public JSONObject installMcpSearchResult(JSONObject result)throws Exception{
+    if(result==null||!"mcp".equals(result.optString("kind")))throw new Exception("Invalid MCP catalogue result.");
+    String registryName=result.optString("registry_name","").trim();
+    String endpoint=result.optString("url","").trim();
+    URL remote=new URL(endpoint);
+    if(!"https".equalsIgnoreCase(remote.getProtocol())||remote.getUserInfo()!=null||isPrivateHost(remote.getHost()))
+      throw new Exception("MCP remote must be a public HTTPS endpoint.");
+    String base=registryName.replaceAll("[^A-Za-z0-9_-]","_");
+    if(base.length()>16)base=base.substring(0,16);
+    if(base.isEmpty())base="server";
+    byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest((registryName+"|"+endpoint).getBytes("UTF-8"));
+    StringBuilder suffix=new StringBuilder();for(int i=0;i<4;i++)suffix.append(String.format(Locale.US,"%02x",digest[i]));
+    String id="mcp_"+base+"_"+suffix;
+    File file=store.safe(store.plugins,id+".json");
+    if(file.exists())throw new Exception("This MCP server is already installed.");
+    JSONObject manifest=new JSONObject().put("kind","mcp").put("id",id)
+      .put("name",result.optString("title",registryName)).put("description",result.optString("description",""))
+      .put("registryName",registryName).put("version",result.optString("version","latest"))
+      .put("url",endpoint).put("credentialKey","").put("enabled",true)
+      .put("installedAt",System.currentTimeMillis()).put("tools",new JSONArray());
+    try{
+      JSONArray tools=McpClient.listTools(manifest,"");
+      manifest.put("tools",tools);
+    }catch(Exception discovery){
+      manifest.put("discoveryError",discovery.getMessage()==null?"Tool discovery requires a Vault credential.":discovery.getMessage());
+    }
+    Store.write(file,manifest.toString(),false);
+    return manifest;
+  }
+
+  public JSONObject refreshMcpTools(String id)throws Exception{
+    if(id==null||!id.matches("mcp_[A-Za-z0-9_-]{1,40}"))throw new Exception("Invalid MCP adapter ID.");
+    File file=store.safe(store.plugins,id+".json");
+    if(!file.isFile())throw new Exception("Installed MCP server not found.");
+    JSONObject manifest=new JSONObject(Store.read(file));
+    if(!"mcp".equals(manifest.optString("kind")))throw new Exception("This adapter is not an MCP server.");
+    String credentialKey=manifest.optString("credentialKey","");
+    String credential=credentialKey.isEmpty()?"":new VaultStore(context).get(credentialKey);
+    JSONArray tools=McpClient.listTools(manifest,credential);
+    manifest.put("tools",tools).remove("discoveryError").put("toolsRefreshedAt",System.currentTimeMillis());
+    Store.write(file,manifest.toString(),false);
+    return manifest;
   }
 
   public JSONArray installed()throws Exception {
@@ -115,9 +186,7 @@ public class PluginManager {
   }
 
   public JSONArray searchResults(String query)throws Exception{
-    String q=query==null?"":query.trim();
-    if(q.isEmpty())throw new Exception("Enter a plugin or adapter search query.");
-    return NativeResearch.searchResults(q+" API adapter manifest JSON integration");
+    return McpClient.discover(query);
   }
 
   public JSONObject installFromSearchResult(String resultUrl)throws Exception{
@@ -163,6 +232,20 @@ public class PluginManager {
   }
 
   public boolean isReadOnlyAction(String toolName)throws Exception {
+    if(toolName.startsWith("mcp_")){
+      String raw=toolName.substring("mcp_".length());
+      JSONArray adapters=installed();
+      for(int i=0;i<adapters.length();i++){
+        JSONObject manifest=adapters.getJSONObject(i);if(!"mcp".equals(manifest.optString("kind")))continue;
+        String id=manifest.optString("id");if(!raw.startsWith(id+"_"))continue;
+        JSONArray tools=manifest.optJSONArray("tools");if(tools!=null)for(int j=0;j<tools.length();j++){
+          JSONObject tool=tools.getJSONObject(j);
+          if(mcpToolName(id,tool.optString("name")).equals(toolName))
+            return tool.optJSONObject("annotations")!=null&&tool.optJSONObject("annotations").optBoolean("readOnlyHint",false);
+        }
+      }
+      throw new Exception("Installed MCP tool not found.");
+    }
     String raw=toolName.substring("adapter_".length());
     JSONArray adapters=installed();
     for(int i=0;i<adapters.length();i++) {
@@ -185,6 +268,26 @@ public class PluginManager {
   }
 
   public String invokeTool(String toolName,JSONObject args,boolean background)throws Exception {
+    if(toolName.startsWith("mcp_")){
+      String raw=toolName.substring("mcp_".length());
+      JSONArray adapters=installed();
+      for(int i=0;i<adapters.length();i++){
+        JSONObject manifest=adapters.getJSONObject(i);if(!"mcp".equals(manifest.optString("kind")))continue;
+        String id=manifest.optString("id");if(!raw.startsWith(id+"_"))continue;
+        JSONArray tools=manifest.optJSONArray("tools");if(tools==null)throw new Exception("MCP tools have not been discovered. Open Installed adapters and refresh tools after binding credentials.");
+        for(int j=0;j<tools.length();j++){
+          JSONObject tool=tools.getJSONObject(j);String original=tool.optString("name");
+          if(!mcpToolName(id,original).equals(toolName))continue;
+          JSONObject annotations=tool.optJSONObject("annotations");
+          boolean readOnly=annotations!=null&&annotations.optBoolean("readOnlyHint",false);
+          if(background&&!readOnly)throw new Exception("Background research may only call MCP tools explicitly marked read-only.");
+          String key=manifest.optString("credentialKey","");
+          String credential=key.isEmpty()?"":new VaultStore(context).get(key);
+          return McpClient.callTool(manifest,credential,original,args);
+        }
+      }
+      throw new Exception("Installed MCP tool not found.");
+    }
     String raw=toolName.substring("adapter_".length());
     JSONArray adapters=installed();
     for(int i=0;i<adapters.length();i++) {
