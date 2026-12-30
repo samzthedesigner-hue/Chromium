@@ -8,8 +8,12 @@ public class LibraryStore{
   String existingFolder="";File existingMeta=store.safe(store.indexes,target.getName()+".json");if(existingMeta.exists())try{existingFolder=new JSONObject(Store.read(existingMeta)).optString("folder","");}catch(Exception ignored){}
   if(!name.endsWith(".attribution.txt")){File side=store.safe(store.library,name+".attribution.txt");if(side.exists())delete(name+".attribution.txt");}
   File tmp=new File(target.getParentFile(),target.getName()+".part");MessageDigest md=MessageDigest.getInstance("SHA-256");long size=0;
-  try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}}
-  if(target.exists())target.delete();if(!tmp.renameTo(target))throw new IOException("Could not commit Library file");
+  try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}out.flush();}
+  File backup=new File(target.getParentFile(),target.getName()+".backup");
+  if(backup.exists()&&!backup.delete())throw new IOException("Could not clear previous Library transaction backup.");
+  if(target.exists()&&!target.renameTo(backup))throw new IOException("Could not preserve the existing Library file before replacement.");
+  if(!tmp.renameTo(target)){if(backup.exists())backup.renameTo(target);tmp.delete();throw new IOException("Could not commit Library file; the previous copy was restored.");}
+  if(backup.exists())backup.delete();
   String hash=hex(md.digest());
   for(String suffix:new String[]{".txt",".analysis.txt",".ocr.txt"}){File stale=store.safe(store.indexes,target.getName()+suffix);if(stale.exists())stale.delete();}
   JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hash).put("modified",System.currentTimeMillis()).put("folder",existingFolder);
