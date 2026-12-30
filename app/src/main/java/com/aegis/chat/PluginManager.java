@@ -209,7 +209,7 @@ public class PluginManager {
 
   private JSONObject fetchJson(String address)throws Exception {
     URL url=new URL(address);
-    if(!"https".equalsIgnoreCase(url.getProtocol()))throw new Exception("HTTPS required.");
+    if(!"https".equalsIgnoreCase(url.getProtocol())||url.getUserInfo()!=null)throw new Exception("HTTPS without embedded user information is required.");
     if(isPrivateHost(url.getHost()))throw new Exception("Private or local hosts are blocked.");
     HttpURLConnection connection=(HttpURLConnection)url.openConnection();
     try {
