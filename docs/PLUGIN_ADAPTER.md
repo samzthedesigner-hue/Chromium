@@ -1,6 +1,6 @@
 # Chromium declarative adapter manifest
 
-Plugins are **installable adapter descriptions**, not downloaded executable code. Chromium does not bundle provider-specific integrations. Search the public GitHub repository catalogue in the app, review a provider's manifest, then paste its HTTPS manifest URL into Install.
+Plugins are **installable adapter descriptions**, not downloaded executable code. Chromium does not bundle provider-specific integrations. Search the web from the app for compatible adapter projects and manifests, review a provider's manifest, then paste its HTTPS manifest URL into Install.
 
 Example manifest:
 
