@@ -14,6 +14,11 @@ public class TaskService extends Service {
   private volatile String activeTaskId;
   private volatile String cancelledTaskId;
 
+  public static void requestCancel(Context context,String taskId){
+    Intent intent=new Intent(context,TaskService.class).setAction("CANCEL_TASK").putExtra("task_id",taskId);
+    if(Build.VERSION.SDK_INT>=26)context.startForegroundService(intent);else context.startService(intent);
+  }
+
   @Override public void onCreate() {
     super.onCreate();
     if(Build.VERSION.SDK_INT>=26) {
@@ -27,7 +32,8 @@ public class TaskService extends Service {
     if(intent!=null&&"CANCEL_TASK".equals(intent.getAction())) {
       String id=intent.getStringExtra("task_id");
       if(activeAgent!=null&&id!=null&&id.equals(activeTaskId)) { cancelledTaskId=id;activeAgent.cancel(); }
-      else if(!running) { stopForeground(true);stopSelf(); }
+      else if(id!=null) { try{Store store=new Store(this);store.safe(store.tasks,id+".json").delete();new TaskScheduler(this).cancel(id);}catch(Exception ignored){} }
+      if(!running) { stopForeground(true);stopSelf(); }
       return START_NOT_STICKY;
     }
     if(running){String recoveryId=intent==null?null:intent.getStringExtra("task_id");if(recoveryId!=null)new TaskScheduler(this).schedule(recoveryId,System.currentTimeMillis()+300000L);}
