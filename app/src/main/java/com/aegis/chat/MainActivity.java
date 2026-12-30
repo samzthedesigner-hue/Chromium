@@ -48,61 +48,31 @@ public class MainActivity extends Activity {
  private void pickFile(){Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);startActivityForResult(i,21);}
  @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==24){if(res==RESULT_OK&&data!=null){try{com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult scan=com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(data);if(scan!=null){java.util.List<com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.Page> pages=scan.getPages();if(pages!=null)for(com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.Page page:pages)importUri(page.getImageUri());com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.Pdf pdf=scan.getPdf();if(pdf!=null)importUri(pdf.getUri());status.setText("Scanned pages imported to Chromium Library.");}}catch(Exception e){status.setText("Could not import scanned document: "+e.getMessage());}}return;}if(req==23){try{if(res==RESULT_OK&&pendingCameraFile!=null&&pendingCameraFile.exists()&&pendingCameraFile.length()>0){String name="camera-"+System.currentTimeMillis()+".jpg";try(InputStream photo=new FileInputStream(pendingCameraFile)){library.importFile(name,photo,"image/jpeg");}pendingAttachments.add(name);refreshAttachmentTray();status.setText("Full-resolution photo attached. OCR and image analysis will run when sent.");}else if(res==RESULT_OK&&data!=null&&data.getExtras()!=null){android.graphics.Bitmap bm=(android.graphics.Bitmap)data.getExtras().get("data");if(bm!=null){ByteArrayOutputStream bytes=new ByteArrayOutputStream();bm.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,bytes);String name="camera-preview-"+System.currentTimeMillis()+".jpg";library.importFile(name,new ByteArrayInputStream(bytes.toByteArray()),"image/jpeg");pendingAttachments.add(name);refreshAttachmentTray();status.setText("Camera preview attached.");}}}catch(Exception e){status.setText("Camera import failed: "+e.getMessage());}finally{if(pendingCameraFile!=null)pendingCameraFile.delete();pendingCameraFile=null;}return;}if(req==22&&res==RESULT_OK&&data!=null){java.util.ArrayList<String> a=data.getStringArrayListExtra("android.speech.extra.RESULTS");if(a!=null&&!a.isEmpty())input.setText(a.get(0));return;}if(req==21&&res==RESULT_OK&&data!=null)try{if(data.getClipData()!=null){for(int x=0;x<data.getClipData().getItemCount();x++)importUri(data.getClipData().getItemAt(x).getUri());}else if(data.getData()!=null)importUri(data.getData());status.setText("Importing selected items…");}catch(Exception e){status.setText("Import failed: "+e.getMessage());}}
  private void importUri(android.net.Uri u){String name="file-"+System.currentTimeMillis();android.database.Cursor cursor=getContentResolver().query(u,null,null,null,null);if(cursor!=null){try{int ix=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);if(ix>=0&&cursor.moveToFirst())name=cursor.getString(ix);}catch(Exception ignored){}finally{cursor.close();}}try{File existing=store.safe(store.library,name);if(existing.exists()){int dot=name.lastIndexOf('.');name=(dot>0?name.substring(0,dot):name)+"-"+System.currentTimeMillis()+(dot>0?name.substring(dot):"");}}catch(Exception ignored){}final String finalName=name;final String mime=getContentResolver().getType(u);importingCount++;refreshAttachmentTray();status.setText("Importing "+finalName+"…");new Thread(()->{try{InputStream in=getContentResolver().openInputStream(u);if(in==null)throw new IOException("Could not open selected file");library.importFile(finalName,in,mime);runOnUiThread(()->{pendingAttachments.add(finalName);importingCount=Math.max(0,importingCount-1);refreshAttachmentTray();status.setText("Attached "+finalName);});}catch(Exception e){runOnUiThread(()->{importingCount=Math.max(0,importingCount-1);refreshAttachmentTray();status.setText("Import failed: "+e.getMessage());});}},"Chromium-Library-Import").start();}
- private void research(){LinearLayout box=new LinearLayout(this);box.setOrientation(1);EditText title=new EditText(this);title.setHint("Research title");EditText prompt=new EditText(this);prompt.setHint("Research objectives");EditText delay=new EditText(this);delay.setHint("Start after (hours)");delay.setInputType(2);Spinner cadence=new Spinner(this);cadence.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Once","Daily","Weekly"}));box.addView(title);box.addView(prompt);box.addView(delay);box.addView(cadence);new AlertDialog.Builder(this).setTitle("Schedule research / task").setView(box).setPositiveButton("Queue",(d,w)->{try{long hours=delay.getText().length()==0?0:Long.parseLong(delay.getText().toString());if(hours<0||hours>43800)throw new Exception("Start delay must be between now and five years from now.");String repeat=cadence.getSelectedItemPosition()==1?"daily":cadence.getSelectedItemPosition()==2?"weekly":"once";JSONObject t=tasks.enqueue(title.getText().toString(),prompt.getText().toString(),System.currentTimeMillis()+Math.max(0,hours)*3600000L+5000,repeat);status.setText("Task queued: "+t.optString("id"));showTasks();}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();}
- private void showAutonomySettings(){
-  AutonomyManager manager=new AutonomyManager(this);
-  String[] options={"Change autonomy mode","Manage tool permissions","Manage project permissions","Manage task permissions"};
-  String current="Current mode: "+manager.mode().toUpperCase(Locale.US)+"\n\nManual: every tool action requires approval and background tasks pause.\nAssisted: safe research tools run automatically; consequential actions require approval.\nAutonomous: explicitly allowed actions can run unattended.\nScheduled: unattended execution follows queued schedules and scoped permissions.";
-  new AlertDialog.Builder(this).setTitle("Autonomy controls").setMessage(current).setItems(options,(d,index)->{
-    if(index==0)chooseAutonomyMode(manager);
-    else if(index==1)chooseToolPermission(manager);
-    else if(index==2)chooseProjectPermission(manager);
-    else chooseTaskPermission(manager);
-  }).setNegativeButton("Close",null).show();
- }
-
- private void chooseAutonomyMode(AutonomyManager manager){
-  String[] labels={"Manual","Assisted","Autonomous","Scheduled"};
-  String[] values={AutonomyManager.MANUAL,AutonomyManager.ASSISTED,AutonomyManager.AUTONOMOUS,AutonomyManager.SCHEDULED};
-  new AlertDialog.Builder(this).setTitle("Choose autonomy mode").setSingleChoiceItems(labels,java.util.Arrays.asList(values).indexOf(manager.mode()),(d,index)->{
-    try{manager.setMode(values[index]);status.setText("Autonomy mode set to "+labels[index]+".");d.dismiss();if(!AutonomyManager.MANUAL.equals(values[index]))status.append(" Resume any tasks paused by Manual mode.");}
-    catch(Exception e){status.setText(e.getMessage());}
-  }).setNegativeButton("Cancel",null).show();
- }
-
- private void chooseToolPermission(AutonomyManager manager){
-  String[] tools={"web_search","fetch_url","image_search","run_code","calculate","read_file","write_file","library_import_workspace","library_create_folder","save_image","delete_file","append_file","schedule_task","remember","memory_forget","pdf_rotate","pdf_merge","pdf_add_text","xlsx_set_cell","csv_edit","docx_replace_text"};
-  new AlertDialog.Builder(this).setTitle("Choose a tool").setItems(tools,(d,index)->choosePermission(manager,"tool","",tools[index])).setNegativeButton("Close",null).show();
- }
-
- private void chooseProjectPermission(AutonomyManager manager){
-  EditText project=new EditText(this);project.setHint("Project name");new AlertDialog.Builder(this).setTitle("Project permissions").setView(project).setPositiveButton("Next",(d,w)->{String name=project.getText().toString().trim();if(name.isEmpty()){status.setText("Enter a project name.");return;}chooseScopedTool(manager,"project",name);}).setNegativeButton("Cancel",null).show();
- }
-
- private void chooseTaskPermission(AutonomyManager manager){
-  try{JSONArray list=tasks.list();String[] labels=new String[list.length()];for(int i=0;i<list.length();i++){JSONObject t=list.getJSONObject(i);labels[i]=t.optString("title")+" · "+t.optString("id");}
-    new AlertDialog.Builder(this).setTitle("Choose a task").setItems(labels,(d,index)->{try{chooseScopedTool(manager,"task",list.getJSONObject(index).optString("id"));}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Close",null).show();
-  }catch(Exception e){status.setText(e.getMessage());}
- }
-
- private void chooseScopedTool(AutonomyManager manager,String scopeType,String scope){
-  EditText tool=new EditText(this);tool.setHint("Built-in tool name, e.g. web_search");new AlertDialog.Builder(this).setTitle(scopeType+" tool permission").setView(tool).setPositiveButton("Next",(d,w)->choosePermission(manager,scopeType,scope,tool.getText().toString().trim())).setNegativeButton("Cancel",null).show();
- }
-
- private void choosePermission(AutonomyManager manager,String scopeType,String scope,String tool){
-  boolean readOnly=AutonomyManager.isReadOnlyTool(tool);
-  String[] choices=readOnly?new String[]{"Read (no approval)","Confirm each use","Allow automatically","Deny"}:new String[]{"Confirm each use","Allow automatically","Deny"};
-  new AlertDialog.Builder(this).setTitle(tool+" · "+scopeType).setItems(choices,(d,index)->{
-    String permission=readOnly?(index==0?"read":index==1?"confirm":index==2?"allow":"deny"):(index==0?"confirm":index==1?"allow":"deny");
+ private void research(){
+  LinearLayout box=new LinearLayout(this);box.setOrientation(1);
+  EditText title=new EditText(this);title.setHint("Research title");
+  EditText prompt=new EditText(this);prompt.setHint("Research objectives");
+  EditText delay=new EditText(this);delay.setHint("Start after (hours)");delay.setInputType(2);
+  EditText project=new EditText(this);project.setHint("Project / workspace (optional)");
+  EditText dependencies=new EditText(this);dependencies.setHint("Depends on task IDs (comma-separated, optional)");
+  Spinner cadence=new Spinner(this);cadence.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Once","Daily","Weekly"}));
+  Spinner priority=new Spinner(this);priority.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Normal priority","Low priority","High priority","Urgent priority"}));
+  box.addView(title);box.addView(prompt);box.addView(delay);box.addView(cadence);box.addView(priority);box.addView(project);box.addView(dependencies);
+  new AlertDialog.Builder(this).setTitle("Schedule research / task").setView(box).setPositiveButton("Queue",(d,w)->{
     try{
-      if("tool".equals(scopeType))manager.setToolPermission(tool,permission);
-      else if("project".equals(scopeType))manager.setProjectPermission(scope,tool,permission);
-      else manager.setTaskPermission(scope,tool,permission);
-      status.setText("Permission saved: "+scopeType+" "+scope+" · "+tool+" = "+permission);
-    }catch(Exception e){status.setText("Permission change rejected: "+e.getMessage());}
+      long hours=delay.getText().length()==0?0:Long.parseLong(delay.getText().toString());
+      if(hours<0||hours>43800)throw new Exception("Start delay must be between now and five years from now.");
+      String repeat=cadence.getSelectedItemPosition()==1?"daily":cadence.getSelectedItemPosition()==2?"weekly":"once";
+      String[] priorities={"normal","low","high","urgent"};String priorityValue=priorities[priority.getSelectedItemPosition()];
+      JSONArray deps=new JSONArray();String rawDeps=dependencies.getText().toString().trim();
+      if(!rawDeps.isEmpty())for(String dep:rawDeps.split(",")){String value=dep.trim();if(!value.isEmpty())deps.put(value);}
+      JSONObject task=tasks.enqueue(title.getText().toString(),prompt.getText().toString(),
+        System.currentTimeMillis()+Math.max(0,hours)*3600000L+5000,repeat,priorityValue,deps,project.getText().toString().trim());
+      status.setText("Task queued: "+task.optString("id")+" · "+priorityValue);
+      showTasks();
+    }catch(Exception e){status.setText(e.getMessage());}
   }).setNegativeButton("Cancel",null).show();
  }
-
  private void showActivityLog(){
   try{
     JSONArray events=new ActivityLog(store).recent(120);String[] rows=new String[events.length()];
@@ -111,7 +81,7 @@ public class MainActivity extends Activity {
     new AlertDialog.Builder(this).setTitle("Activity log · "+events.length()+" recent events").setItems(rows,(d,i)->{try{JSONObject event=events.getJSONObject(i);new AlertDialog.Builder(this).setTitle(event.optString("event")).setMessage(event.toString(2)).setPositiveButton("Close",null).show();}catch(Exception ignored){}}).setNeutralButton("Clear log",(d,w)->new AlertDialog.Builder(this).setMessage("Clear the saved activity history?").setPositiveButton("Clear",(x,y)->{try{new ActivityLog(store).clear();status.setText("Activity log cleared.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show()).setNegativeButton("Close",null).show();
   }catch(Exception e){status.setText("Could not open activity log: "+e.getMessage());}
  }
- private void showTasks(){try{JSONArray a=tasks.list();String[] rows=new String[a.length()];for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);rows[i]=t.optString("title")+" · "+t.optString("state")+" · "+new java.util.Date(t.optLong("runAt"));}new AlertDialog.Builder(this).setTitle("Task queue").setItems(rows,(d,i)->{try{JSONObject t=a.getJSONObject(i);JSONObject details=new JSONObject(t.toString());details.remove("messages");String id=t.optString("id"),state=t.optString("state");boolean paused="paused".equals(state),terminal="completed".equals(state)||"cancelled".equals(state);String control=terminal?"Delete record":paused?"Resume task":"Pause task";new AlertDialog.Builder(this).setTitle(t.optString("title")).setMessage(details.toString(2)).setPositiveButton("Close",null).setNeutralButton(control,(x,w)->{try{if(terminal){tasks.remove(id);status.setText("Task record deleted.");}else if(paused){status.setText(tasks.resume(id)?"Task resumed.":"Task could not be resumed.");}else{status.setText(tasks.pause(id)?"Task paused.":"Task could not be paused.");}showTasks();}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton(terminal?"Done":"Cancel task",(x,w)->{if(!terminal)try{tasks.remove(id);status.setText("Task cancellation requested.");showTasks();}catch(Exception e){status.setText(e.getMessage());}}).show();}catch(Exception e){status.setText(e.getMessage());}}).setPositiveButton("Schedule task",(d,w)->research()).setNegativeButton("Close",null).show();}catch(Exception e){status.setText(e.getMessage());}}
+ private void showTasks(){try{JSONArray a=tasks.list();String[] rows=new String[a.length()];for(int i=0;i<a.length();i++){JSONObject t=a.getJSONObject(i);rows[i]=t.optString("title")+" · "+t.optString("priority","normal")+" · "+t.optString("state")+" · "+new java.util.Date(t.optLong("runAt"));}new AlertDialog.Builder(this).setTitle("Task queue").setItems(rows,(d,i)->{try{JSONObject t=a.getJSONObject(i);JSONObject details=new JSONObject(t.toString());details.remove("messages");String id=t.optString("id"),state=t.optString("state");boolean paused="paused".equals(state),terminal="completed".equals(state)||"cancelled".equals(state);String control=terminal?"Delete record":paused?"Resume task":"Pause task";new AlertDialog.Builder(this).setTitle(t.optString("title")).setMessage(details.toString(2)).setPositiveButton("Close",null).setNeutralButton(control,(x,w)->{try{if(terminal){tasks.remove(id);status.setText("Task record deleted.");}else if(paused){status.setText(tasks.resume(id)?"Task resumed.":"Task could not be resumed.");}else{status.setText(tasks.pause(id)?"Task paused.":"Task could not be paused.");}showTasks();}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton(terminal?"Done":"Cancel task",(x,w)->{if(!terminal)try{tasks.remove(id);status.setText("Task cancellation requested.");showTasks();}catch(Exception e){status.setText(e.getMessage());}}).show();}catch(Exception e){status.setText(e.getMessage());}}).setPositiveButton("Schedule task",(d,w)->research()).setNegativeButton("Close",null).show();}catch(Exception e){status.setText(e.getMessage());}}
  private void plugins(){
   LinearLayout b=new LinearLayout(this);b.setOrientation(1);
   EditText q=field(b,"Search plugins and adapters","e.g. maps, calendar, project management");
