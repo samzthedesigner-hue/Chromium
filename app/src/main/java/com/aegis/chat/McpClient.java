@@ -39,7 +39,7 @@ public final class McpClient {
         results.put(new JSONObject().put("kind","mcp").put("title",server.optString("title",server.optString("name","MCP server")))
           .put("description",server.optString("description","")).put("registry_name",server.optString("name",""))
           .put("version",server.optString("version","latest")).put("url",endpoint)
-          .put("headers",remote.optJSONArray("headers")==null?new JSONArray():remote.optJSONArray("headers"))
+          .put("headers",safeHeaders(remote.optJSONArray("headers")) )
           .put("registry_url","https://registry.modelcontextprotocol.io/v0.1/servers/"+URLEncoder.encode(server.optString("name",""),"UTF-8")+"/versions/latest"));
       }
     }
@@ -245,6 +245,21 @@ public final class McpClient {
       else if("image".equals(type)){if(out.length()>0)out.append('\\n');out.append("[MCP tool returned an image resource; image payload omitted from text response.]");}
     }
     return out.length()==0?content.toString():out.toString();
+  }
+
+  private static JSONArray safeHeaders(JSONArray input)throws Exception{
+    JSONArray output=new JSONArray();if(input==null)return output;
+    for(int i=0;i<input.length()&&output.length()<20;i++){
+      JSONObject header=input.optJSONObject(i);if(header==null)continue;
+      String name=header.optString("name","").trim();
+      if(!name.matches("[A-Za-z0-9-]{1,64}"))continue;
+      JSONObject safe=new JSONObject().put("name",name)
+        .put("description",header.optString("description","").substring(0,Math.min(200,header.optString("description","").length())))
+        .put("isRequired",header.optBoolean("isRequired",false))
+        .put("isSecret",header.optBoolean("isSecret",true));
+      output.put(safe);
+    }
+    return output;
   }
 
   private static JSONObject getJson(String address)throws Exception{
