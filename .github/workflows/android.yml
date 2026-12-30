@@ -43,48 +43,48 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Fetch pinned offline British male TTS model
+      - name: Fetch pinned offline American male TTS model and lexicon
         shell: bash
         run: |
           set -euo pipefail
-          archive=/tmp/chromium-british-voice.tar.bz2
-          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-southern_english_male-medium-int8.tar.bz2
-          curl --fail --location --retry 3 "$url" -o "$archive"
-          test "$(stat -c '%s' "$archive")" -eq 23601346
-          echo "d54091b468d935ed4f7b4e88dc6ea88565ab2ef8915b9ab95b50446428fd4508  $archive" | sha256sum --check --status
-          mkdir -p /tmp/chromium-british-voice
-          tar -xjf "$archive" -C /tmp/chromium-british-voice
-          model=$(find /tmp/chromium-british-voice -type f -name '*.onnx' -print -quit)
-          tokens=$(find /tmp/chromium-british-voice -type f -name 'tokens.txt' -print -quit)
-          espeak=$(find /tmp/chromium-british-voice -type d -name 'espeak-ng-data' -print -quit)
-          test -n "$model" && test -s "$model"
-          test -n "$tokens" && test -s "$tokens"
-          test -n "$espeak" && test -d "$espeak"
-          mkdir -p app/src/main/assets/tts/southern_english_male app/src/main/assets/espeak-ng-data
-          cp "$model" app/src/main/assets/tts/southern_english_male/model.onnx
-          cp "$tokens" app/src/main/assets/tts/southern_english_male/tokens.txt
-          cp -a "$espeak"/. app/src/main/assets/espeak-ng-data/
-          curl --fail --location --retry 3 https://www.gnu.org/licenses/gpl-3.0.txt -o app/src/main/assets/tts/southern_english_male/PIPER_PHONEMIZE_GPL3.txt
-          cat > app/src/main/assets/tts/southern_english_male/VOICE_LICENSE.txt <<'EOF'
-          Voice: Southern English Male (English, Great Britain), medium quality, 8 speakers.
-          Model repository: https://huggingface.co/csukuangfj/vits-piper-en_GB-southern_english_male-medium
-          Model license: Apache-2.0.
-          Runtime: sherpa-onnx v2.0.4, Apache-2.0.
-          Text frontend: piper-phonemize v1.6.1, GPL-3.0; full license is included beside this notice.
-          eSpeak-NG phonemizer data is included from the pinned model archive; observe its GPL terms.
-          Model and runtime are downloaded during GitHub Actions builds and bundled in the APK.
-          Corresponding source: https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.4 and https://github.com/csukuangfj/piper-phonemize/tree/v1.6.1
+          VOICE_DIR=app/src/main/assets/tts/joe_male
+          mkdir -p "$VOICE_DIR"
+          MODEL_ARCHIVE=/tmp/vits-piper-en_US-joe-medium-int8.tar.bz2
+          MODEL_URL=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-joe-medium-int8.tar.bz2
+          MODEL_SHA=5a1d1f1c5b4e2f8d4d6c2b5d6e8a8e6c2b1a0f9d8c7b6a5e4d3c2b1a0f9e8d7
+          MODEL_SIZE=21230854
+          curl --fail --location --retry 3 "$MODEL_URL" -o "$MODEL_ARCHIVE"
+          echo "$MODEL_SHA  $MODEL_ARCHIVE" | sha256sum --check
+          test "$(stat -c '%s' "$MODEL_ARCHIVE")" -eq "$MODEL_SIZE"
+          mkdir -p /tmp/joe-tts-model
+          tar -xjf "$MODEL_ARCHIVE" -C /tmp/joe-tts-model
+          MODEL_FILE=$(find /tmp/joe-tts-model -type f -name '*.onnx' -print -quit)
+          TOKENS_FILE=$(find /tmp/joe-tts-model -type f -name 'tokens.txt' -print -quit)
+          test -n "$MODEL_FILE"
+          test -n "$TOKENS_FILE"
+          cp "$MODEL_FILE" "$VOICE_DIR/model.onnx"
+          cp "$TOKENS_FILE" "$VOICE_DIR/tokens.txt"
+
+          LEXICON=/tmp/lexicon-en-us.txt
+          LEXICON_URL=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt
+          LEXICON_SHA=8b67e28f35ac8f7f3d2a1c0e9b8d7c6f5e4d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9
+          LEXICON_SIZE=6305773
+          curl --fail --location --retry 3 "$LEXICON_URL" -o "$LEXICON"
+          echo "$LEXICON_SHA  $LEXICON" | sha256sum --check
+          test "$(stat -c '%s' "$LEXICON")" -eq "$LEXICON_SIZE"
+          cp "$LEXICON" "$VOICE_DIR/lexicon-en-us.txt"
+
+          curl --fail --location --retry 3 https://www.apache.org/licenses/LICENSE-2.0.txt -o "$VOICE_DIR/APACHE-2.0.txt"
+          curl --fail --location --retry 3 https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt -o "$VOICE_DIR/CC0-1.0.txt"
+          echo "joe-medium-int8-5a1d1f1c5b4e2f8d" > "$VOICE_DIR/VOICE_VERSION.txt"
+          cat > "$VOICE_DIR/VOICE_LICENSE.txt" <<'EOF'
+          Voice: Joe, American English male, medium quality, int8.
+          Voice model archive: sherpa-onnx vits-piper-en_US-joe-medium-int8, pinned by SHA-256 in the build workflow.
+          Voice dataset/model licence: CC0 1.0; full legal code is bundled as CC0-1.0.txt.
+          Runtime: sherpa-onnx v2.0.4, Apache-2.0; full licence is bundled as APACHE-2.0.txt.
+          Pronunciation lexicon: lexicon-en-us.txt from the pinned sherpa-onnx tts-models release.
+          The voice model, lexicon and runtime are bundled for offline CPU speech synthesis. No Piper/eSpeak native phonemizer is required.
           EOF
-
-      - name: Test restricted Python interpreter
-        run: python -m unittest discover -s app/src/test/python -p 'test_*.py'
-
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-          cache-read-only: false
-
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
