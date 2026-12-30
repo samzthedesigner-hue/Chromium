@@ -193,6 +193,7 @@ class _Runner:
 
     def comprehension_values(self, node, emit):
         saved_env = self.env
+        self.env = dict(saved_env)
         results = []
         def walk(index):
             if index == len(node.generators):
