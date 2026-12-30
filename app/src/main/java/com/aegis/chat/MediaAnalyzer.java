@@ -1,5 +1,5 @@
 package com.aegis.chat;
-import android.content.Context;import android.graphics.Bitmap;import android.graphics.BitmapFactory;import android.media.MediaMetadataRetriever;import com.google.android.gms.tasks.Tasks;import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.label.*;import java.io.*;
+import android.content.Context;import android.graphics.Bitmap;import android.graphics.BitmapFactory;import android.media.MediaMetadataRetriever;import com.google.android.gms.tasks.Tasks;import com.google.mlkit.vision.common.InputImage;import com.google.mlkit.vision.label.*;import com.google.mlkit.vision.label.defaults.ImageLabelerOptions;import java.io.*;
 /** Local image labeling/OCR and selected-frame video analysis. Models are delivered on demand by Play services. */
 public final class MediaAnalyzer{
  private MediaAnalyzer(){}
