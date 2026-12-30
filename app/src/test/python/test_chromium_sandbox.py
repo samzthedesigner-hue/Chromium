@@ -22,6 +22,9 @@ class PythonSandboxTests(unittest.TestCase):
         source = "total = 0\\nfor i, value in enumerate([2, 3, 4]):\\n    total += i * value\\nprint(total)"
         self.assertEqual(sandbox.run(source), "11\\n")
 
+    def test_bounded_comprehensions(self):
+        self.assertEqual(sandbox.run("print([x * x for x in range(4)])"), "[0, 1, 4, 9]\\n")
+
     def test_import_is_blocked(self):
         self.assertIn("Unsupported statement", sandbox.run("import os"))
 
