@@ -23,6 +23,7 @@ public class LibraryStore{
   return meta;
  }
  public synchronized File[] list(){File[] f=store.library.listFiles();return f==null?new File[0]:f;}
+ public synchronized boolean exists(String name)throws Exception{return store.safe(store.library,name).isFile();}
  private File foldersFile()throws Exception{return store.safe(store.indexes,"folders.json");}
  public synchronized JSONArray folders()throws Exception{File file=foldersFile();if(!file.exists())return new JSONArray();JSONArray result=new JSONObject(Store.read(file)).optJSONArray("folders");return result==null?new JSONArray():result;}
  public synchronized boolean createFolder(String name)throws Exception{
