@@ -16,7 +16,6 @@ import java.io.InputStream;
 /** Bundled offline British male TTS using sherpa-onnx and the Apache-2.0 Southern English Male voice. */
 public final class OfflineVoice {
   private OfflineTts engine;
-  private boolean phonemizerReady;
 
   private synchronized OfflineTts engine(Context context) throws Exception {
     if(engine!=null)return engine;
@@ -30,7 +29,6 @@ public final class OfflineVoice {
     if(!model.isFile()||model.length()<1000000||!tokens.isFile())throw new Exception("Bundled British voice assets are missing or incomplete.");
     int init=PiperPhonemizeKt.piperPhonemizeInitialize(context.getApplicationContext());
     if(init<0)throw new Exception("Could not initialize the offline phonemizer.");
-    phonemizerReady=true;
     OfflineTtsVitsModelConfig vits=OfflineTtsVitsModelConfig.builder()
       .setModel(model.getAbsolutePath()).setTokens(tokens.getAbsolutePath()).build();
     OfflineTtsModelConfig modelConfig=OfflineTtsModelConfig.builder()
@@ -41,7 +39,7 @@ public final class OfflineVoice {
     return engine;
   }
 
-  public File synthesize(Context context,String text) throws Exception {
+  public synchronized File synthesize(Context context,String text) throws Exception {
     if(text==null||text.trim().isEmpty())throw new Exception("There is no response text to read.");
     if(text.length()>12000)text=text.substring(0,12000);
     OfflineTts tts=engine(context);
