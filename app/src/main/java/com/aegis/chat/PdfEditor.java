@@ -21,9 +21,15 @@ public final class PdfEditor {
     if(!initialized){PDFBoxResourceLoader.init(context.getApplicationContext());initialized=true;}
   }
 
+  private static PDDocument load(Context context,File file)throws Exception{
+    MemoryUsageSetting memory=MemoryUsageSetting.setupTempFileOnly();
+    memory.setTempDir(context.getCacheDir());
+    return PDDocument.load(file,memory);
+  }
+
   public static String info(Context context,File source)throws Exception{
     init(context);
-    try(PDDocument doc=PDDocument.load(source)){
+    try(PDDocument doc=load(context,source)){
       StringBuilder out=new StringBuilder("Pages: ").append(doc.getNumberOfPages()).append('\n');
       for(int i=0;i<doc.getNumberOfPages();i++){
         PDPage page=doc.getPage(i);PDRectangle box=page.getMediaBox();
@@ -54,7 +60,8 @@ public final class PdfEditor {
     try{
       PDFMergerUtility merger=new PDFMergerUtility();
       merger.addSource(first);merger.addSource(second);merger.setDestinationFileName(output.getAbsolutePath());
-      merger.mergeDocuments(MemoryUsageSetting.setupTempFileOnly());
+      MemoryUsageSetting memory=MemoryUsageSetting.setupTempFileOnly();memory.setTempDir(context.getCacheDir());
+      merger.mergeDocuments(memory);
       if(!output.isFile()||output.length()<100)throw new Exception("PDF merge produced an empty document.");
       return output;
     }catch(Exception e){output.delete();throw e;}
