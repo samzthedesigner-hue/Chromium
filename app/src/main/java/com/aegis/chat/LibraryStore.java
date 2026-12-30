@@ -74,6 +74,20 @@ private String readZipEntry(ZipInputStream z,byte[] buf,int max)throws Exception
   ByteArrayOutputStream out=new ByteArrayOutputStream();int n,total=0;while((n=z.read(buf))!=-1){total+=n;if(total>max)throw new IOException("Office document XML entry exceeds the indexing limit.");out.write(buf,0,n);}return out.toString("UTF-8");
 }
 private String decodeXml(String s){return s.replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\\\"").replace("&apos;","'");}
- private String docx(File f)throws Exception{StringBuilder out=new StringBuilder();try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;while((e=z.getNextEntry())!=null){if("word/document.xml".equals(e.getName())){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] x=new byte[4096];int n;while((n=z.read(x))!=-1)b.write(x,0,n);String xml=b.toString("UTF-8");Matcher m=Pattern.compile("<w:t[^>]*>(.*?)</w:t>",Pattern.DOTALL).matcher(xml);while(m.find())out.append(m.group(1).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">")).append(' ');break;}}}return out.toString().trim();}
+ private String docx(File f)throws Exception{
+  StringBuilder out=new StringBuilder();
+  try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){
+    ZipEntry e;byte[] buf=new byte[8192];
+    while((e=z.getNextEntry())!=null){
+      if("word/document.xml".equals(e.getName())){
+        String xml=readZipEntry(z,buf,10*1024*1024);
+        Matcher m=Pattern.compile("<w:t[^>]*>(.*?)</w:t>",Pattern.DOTALL).matcher(xml);
+        while(m.find())out.append(decodeXml(m.group(1))).append(' ');
+        break;
+      }
+    }
+  }
+  return out.toString().trim();
+}
  private static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte x:b)s.append(String.format("%02x",x));return s.toString();}
 }
