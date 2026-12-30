@@ -248,6 +248,8 @@ public class PluginManager {
       for(int i=0;i<results.length();i++){JSONObject item=results.optJSONObject(i);if(item!=null&&current.optString("registryName").equals(item.optString("registry_name"))){latest=item;break;}}
       if(latest==null)throw new Exception("No active remote version was found in the official MCP Registry.");
       current.put("url",latest.optString("url")).put("version",latest.optString("version"))
+        .put("name",latest.optString("title",current.optString("name")))
+        .put("description",latest.optString("description",current.optString("description")))
         .put("remoteHeaders",latest.optJSONArray("headers")==null?new JSONArray():latest.optJSONArray("headers"))
         .put("registryUrl",latest.optString("registry_url")).put("updatedAt",System.currentTimeMillis());
       Store.write(file,current.toString(),false);
