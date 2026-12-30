@@ -19,7 +19,10 @@ public final class MediaAnalyzer {
   private MediaAnalyzer() {}
 
   public static String analyze(Context c, File f) throws Exception {
-    Store store=new Store(c);File cached=store.safe(store.indexes,f.getName()+".analysis.txt");if(cached.exists())return Store.read(cached);String result=analyzeUncached(c,f);Store.write(cached,result,false);return result;\n  }\n\n  private static String analyzeUncached(Context c, File f) throws Exception {
+    Store store=new Store(c);File cached=store.safe(store.indexes,f.getName()+".analysis.txt");if(cached.exists())return Store.read(cached);String result=analyzeUncached(c,f);Store.write(cached,result,false);return result;
+  }
+
+  private static String analyzeUncached(Context c, File f) throws Exception {
     String n=f.getName().toLowerCase();
     if(n.endsWith(".pdf")) return OcrProcessor.extract(c,f);
     if(isAudio(n)) return "Audio transcription (Android on-device):\n"+AudioTranscriber.transcribe(c,f);
