@@ -7,6 +7,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage;
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font;
+import com.tom_roush.pdfbox.text.PDFTextStripper;
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility;
 import com.tom_roush.pdfbox.io.MemoryUsageSetting;
 import java.io.File;
@@ -25,6 +26,33 @@ public final class PdfEditor {
     MemoryUsageSetting memory=MemoryUsageSetting.setupTempFileOnly();
     memory.setTempDir(context.getCacheDir());
     return PDDocument.load(file,memory);
+  }
+
+  /** Extracts selectable PDF text page-by-page, preserving page boundaries. */
+  public static String[] extractTextPages(Context context,File source,int maxPages)throws Exception{
+    init(context);
+    try(PDDocument doc=load(context,source)){
+      int count=Math.min(doc.getNumberOfPages(),Math.max(1,maxPages));
+      String[] pages=new String[count];
+      PDFTextStripper stripper=new PDFTextStripper();
+      stripper.setSortByPosition(true);
+      for(int i=0;i<count;i++){
+        stripper.setStartPage(i+1);stripper.setEndPage(i+1);
+        pages[i]=stripper.getText(doc).trim();
+      }
+      return pages;
+    }
+  }
+
+  public static String extractText(Context context,File source,int maxPages)throws Exception{
+    String[] pages=extractTextPages(context,source,maxPages);
+    StringBuilder out=new StringBuilder();
+    for(int i=0;i<pages.length;i++)if(!pages[i].isEmpty()){
+      if(out.length()>0)out.append("\\n");
+      out.append("--- Page ").append(i+1).append(" ---\\n").append(pages[i]);
+      if(out.length()>100000)return out.substring(0,100000)+"\\n[Text extraction truncated]";
+    }
+    return out.toString();
   }
 
   public static String info(Context context,File source)throws Exception{
