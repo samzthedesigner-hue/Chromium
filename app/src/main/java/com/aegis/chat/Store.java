@@ -12,7 +12,7 @@ public class Store {
   public Store(Context c) {
     context=c.getApplicationContext(); root = new File(c.getFilesDir(), "chromium");
     files = dir("workspace"); chats = dir("chats"); library = dir("library");
-    memory = dir("memory"); tasks = dir("tasks"); plugins = dir("plugins"); indexes = dir("indexes");
+    memory = dir("memory"); tasks = dir("tasks"); plugins = dir("plugins"); indexes = dir("indexes"); activity = dir("activity");
   }
   private File dir(String n) { File f = new File(root,n); if (!f.exists()) f.mkdirs(); return f; }
   public File safe(File base, String name) throws Exception {
