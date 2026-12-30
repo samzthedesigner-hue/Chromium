@@ -179,7 +179,7 @@ public final class McpClient {
     String message=error==null?"":String.valueOf(error.getMessage()).toLowerCase(Locale.US);
     return message.contains("unsupported protocol")||message.contains("unsupportedprotocolversion")||
       message.contains("mcp -32022")||message.contains("mcp -32601")||message.contains("method not found")||
-      message.contains("unknown method")||message.contains("mcp http 400")||message.contains("mcp http 404")||
+      message.contains("unknown method")||message.contains("mcp http 400")||message.contains("mcp http 404")||message.contains("mcp http 405")||message.contains("mcp http 501")||
       message.contains("does not advertise protocol");
   }
 
