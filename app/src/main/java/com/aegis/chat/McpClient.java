@@ -97,21 +97,18 @@ public final class McpClient {
     try{
       JSONObject callArguments=arguments==null?new JSONObject():arguments;
       JSONObject params=new JSONObject().put("name",toolName).put("arguments",callArguments);
-      java.util.HashMap<String,String> callHeaders=new java.util.HashMap<>();
-      if(credentials!=null)callHeaders.putAll(credentials);
-      if(CURRENT_PROTOCOL.equals(session.protocol)){
-        params.put("_meta",metadata(session.protocol));
-        JSONObject schema=findToolSchema(manifest,toolName);
-        if(schema!=null){
-          java.util.Map<String,String> routed=parameterHeaders(schema,callArguments);
-          for(java.util.Map.Entry<String,String> header:routed.entrySet()){
-            for(String existing:callHeaders.keySet())if(existing.equalsIgnoreCase(header.getKey()))
-              throw new Exception("An MCP parameter header conflicts with a Vault credential header: "+header.getKey());
-            callHeaders.put(header.getKey(),header.getValue());
-          }
-        }
+      if(CURRENT_PROTOCOL.equals(session.protocol))params.put("_meta",metadata(session.protocol));
+      JSONObject result;
+      try{
+        result=request(manifest,buildToolCallHeaders(credentials,findToolSchema(manifest,toolName),callArguments,session),session,"tools/call",params,true);
+      }catch(Exception firstFailure){
+        if(!CURRENT_PROTOCOL.equals(session.protocol)||!isHeaderMismatch(firstFailure))throw firstFailure;
+        JSONArray refreshed=listTools(manifest,credentials);
+        manifest.put("tools",refreshed);
+        JSONObject refreshedSchema=findToolSchema(manifest,toolName);
+        if(refreshedSchema==null)throw new Exception("The MCP server changed or removed this tool. Refresh the plugin and try again.");
+        result=request(manifest,buildToolCallHeaders(credentials,refreshedSchema,callArguments,session),session,"tools/call",params,true);
       }
-      JSONObject result=request(manifest,callHeaders,session,"tools/call",params,true);
       if("input_required".equals(result.optString("resultType")))throw new Exception("This MCP tool requires an interactive multi-round-trip input exchange that Chromium does not yet support. Ask the user to provide the missing values through the tool's normal arguments or use another tool.");
       if("task".equals(result.optString("resultType"))||result.has("taskId")||result.optJSONObject("task")!=null)throw new Exception("This MCP server started an asynchronous remote task. Chromium currently manages its own background tasks but does not yet poll remote MCP task IDs; do not report this remote operation as completed.");
       if(result.optBoolean("isError",false))throw new Exception(renderContent(result.optJSONArray("content")));
@@ -194,6 +191,28 @@ public final class McpClient {
 
 
 
+
+
+  private static java.util.Map<String,String> buildToolCallHeaders(java.util.Map<String,String> credentials,JSONObject schema,
+                                                                    JSONObject arguments,Session session)throws Exception{
+    java.util.HashMap<String,String> headers=new java.util.HashMap<>();
+    if(credentials!=null)headers.putAll(credentials);
+    if(CURRENT_PROTOCOL.equals(session.protocol)&&schema!=null){
+      java.util.Map<String,String> routed=parameterHeaders(schema,arguments);
+      for(java.util.Map.Entry<String,String> header:routed.entrySet()){
+        for(String existing:headers.keySet())if(existing.equalsIgnoreCase(header.getKey()))
+          throw new Exception("An MCP parameter header conflicts with a Vault credential header: "+header.getKey());
+        headers.put(header.getKey(),header.getValue());
+      }
+    }
+    return headers;
+  }
+
+  private static boolean isHeaderMismatch(Exception failure){
+    String message=failure==null?"":String.valueOf(failure.getMessage()).toLowerCase(Locale.US);
+    return message.contains("header mismatch")||message.contains("headermismatch")||
+      message.contains("mcp -32001")||message.contains("mcp -32020");
+  }
 
   private static JSONObject findToolSchema(JSONObject manifest,String name){
     JSONArray tools=manifest.optJSONArray("tools");if(tools==null)return null;
