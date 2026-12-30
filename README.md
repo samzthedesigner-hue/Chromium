@@ -42,3 +42,5 @@ Adapter manifests cannot choose a Vault credential. The user explicitly binds a 
 - Library imports are SHA-256 indexed; duplicate groups can be inspected and duplicate copies removed with explicit confirmation.
 
 - Persistent memory facts are deduplicated on save and retrieved by local lexical relevance plus recency; the memory manager can consolidate exact duplicates. No cloud embedding/vector service is required.
+
+- PDF operations use PDFBox-Android locally: inspect page metadata, rotate pages, merge PDFs, and overlay text without rasterizing the existing page content. Each edit saves a new Library copy; the source PDF remains intact. The PDFBox-Android dependency is Apache-2.0.
