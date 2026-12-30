@@ -113,7 +113,8 @@ public final class AudioTranscriber {
       boolean inputDone = false, outputDone = false;
       int sampleRate = input.getInteger(MediaFormat.KEY_SAMPLE_RATE);
       int channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
-      long framesSeen = 0, accumulator = 0, outputSamples = 0;
+      long framesSeen = 0, outputSamples = 0;
+      double nextOutputFrame = 0.0;
       while (!outputDone) {
         if (!inputDone) {
           int in = decoder.dequeueInputBuffer(10000);
@@ -134,11 +135,12 @@ public final class AudioTranscriber {
             for (int i = 0; i < frames; i++) {
               int sum = 0;
               for (int ch = 0; ch < channels; ch++) sum += pcm.getShort();
-              accumulator += 16000;
-              if (accumulator >= sampleRate) {
-                accumulator -= sampleRate;
+              short mono = (short)(sum / Math.max(1, channels));
+              while (nextOutputFrame <= framesSeen) {
                 if (converted.remaining() < 2) { stream.write(converted.array(), 0, converted.position()); converted.clear(); }
-                converted.putShort((short)(sum / Math.max(1, channels))); outputSamples++;
+                converted.putShort(mono);
+                outputSamples++;
+                nextOutputFrame += sampleRate / 16000.0;
               }
               framesSeen++;
               if (framesSeen > sampleRate * 3600L) throw new Exception("Audio exceeds the one-hour transcription limit.");
