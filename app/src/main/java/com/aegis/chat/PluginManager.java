@@ -198,14 +198,27 @@ public class PluginManager {
     String method=action.optString("method","GET").toUpperCase(Locale.US);
     if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))
       throw new Exception("Unsupported adapter HTTP method.");
-    if("GET".equals(method)&&args!=null&&args.length()>0) {
+    JSONObject supplied=args==null?new JSONObject():new JSONObject(args.toString());
+    JSONObject remaining=new JSONObject(supplied.toString());
+    java.util.regex.Matcher pathMatcher=java.util.regex.Pattern.compile("\\{([A-Za-z0-9_-]+)\\}").matcher(endpoint);
+    StringBuffer resolved=new StringBuffer();
+    while(pathMatcher.find()){
+      String parameter=pathMatcher.group(1);
+      if(!supplied.has(parameter))throw new Exception("Missing adapter path parameter: "+parameter);
+      String value=String.valueOf(supplied.opt(parameter));
+      String encoded=URLEncoder.encode(value,"UTF-8").replace("+","%20");
+      pathMatcher.appendReplacement(resolved,java.util.regex.Matcher.quoteReplacement(encoded));
+      remaining.remove(parameter);
+    }
+    pathMatcher.appendTail(resolved);endpoint=resolved.toString();
+    if("GET".equals(method)&&remaining.length()>0) {
       StringBuilder query=new StringBuilder();
-      java.util.Iterator<String> iterator=args.keys();
+      java.util.Iterator<String> iterator=remaining.keys();
       while(iterator.hasNext()) {
         String key=iterator.next();
         if(query.length()>0)query.append("&");
         query.append(URLEncoder.encode(key,"UTF-8")).append("=")
-          .append(URLEncoder.encode(String.valueOf(args.opt(key)),"UTF-8"));
+          .append(URLEncoder.encode(String.valueOf(remaining.opt(key)),"UTF-8"));
       }
       endpoint+=(endpoint.contains("?")?"&":"?")+query;
     }
@@ -228,7 +241,7 @@ public class PluginManager {
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type","application/json");
         try(OutputStream output=connection.getOutputStream()) {
-          output.write((args==null?"{}":args.toString()).getBytes("UTF-8"));
+          output.write(remaining.toString().getBytes("UTF-8"));
         }
       }
       int code=connection.getResponseCode();
