@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
       String[] headers=headerNames.toArray(new String[0]);
       new AlertDialog.Builder(this).setTitle("Choose authentication header").setItems(headers,(d,headerIndex)->
         new AlertDialog.Builder(this).setTitle("Choose Vault credential for "+headers[headerIndex]).setItems(names,(x,credentialIndex)->
-          new AlertDialog.Builder(this).setMessage("Bind the encrypted Vault entry \\""+names[credentialIndex]+"\\" to "+headers[headerIndex]+"?")
+          new AlertDialog.Builder(this).setMessage("Bind the encrypted Vault entry "+names[credentialIndex]+" to "+headers[headerIndex]+"?")
             .setPositiveButton("Bind",(a,z)->{
               PluginManager manager=new PluginManager(this,store);
               try{manager.bindMcpCredential(id,headers[headerIndex],names[credentialIndex]);status.setText("MCP credential bound. Discovering tools…");}
@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
     }
   }catch(Exception e){status.setText("Could not inspect plugin credentials: "+e.getMessage());return;}
   new AlertDialog.Builder(this).setTitle("Choose Vault credential").setItems(names,(d,i)->
-    new AlertDialog.Builder(this).setMessage("Bind \\""+names[i]+"\\" to this plugin? The secret stays encrypted in Vault and is sent only to its configured HTTPS endpoint when an authenticated action runs.")
+    new AlertDialog.Builder(this).setMessage("Bind "+names[i]+" to this plugin? The secret stays encrypted in Vault and is sent only to its configured HTTPS endpoint when an authenticated action runs.")
       .setPositiveButton("Bind",(x,y)->{try{new PluginManager(this,store).bindCredential(id,names[i]);status.setText("Vault credential bound to plugin.");}
         catch(Exception e){status.setText("Could not bind credential: "+e.getMessage());}})
       .setNegativeButton("Cancel",null).show()
