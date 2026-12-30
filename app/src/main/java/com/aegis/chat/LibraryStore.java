@@ -23,9 +23,12 @@ public class LibraryStore{
  public synchronized JSONArray folders()throws Exception{File file=foldersFile();if(!file.exists())return new JSONArray();JSONArray result=new JSONObject(Store.read(file)).optJSONArray("folders");return result==null?new JSONArray():result;}
  public synchronized boolean createFolder(String name)throws Exception{
   String folder=name==null?"":name.trim();
-  if(!folder.matches("[A-Za-z0-9 _.-]{1,48}")||".".equals(folder)||"..".equals(folder))throw new Exception("Folder name must contain 1–48 safe letters, numbers, spaces, dots, underscores or hyphens.");
-  JSONArray values=folders();for(int i=0;i<values.length();i++)if(folder.equalsIgnoreCase(values.getString(i)))return false;
-  values.put(folder);Store.write(foldersFile(),new JSONObject().put("version",1).put("folders",values).toString(),false);return true;
+  if(folder.isEmpty()||folder.length()>120)throw new Exception("Folder path must contain 1–120 characters.");
+  String[] segments=folder.split("/",-1);for(String segment:segments)if(!segment.matches("[A-Za-z0-9 _.-]{1,48}")||".".equals(segment)||"..".equals(segment))throw new Exception("Folder path segments must use safe letters, numbers, spaces, dots, underscores or hyphens.");
+  JSONArray values=folders();boolean changed=false;String path="";
+  for(String segment:segments){path=path.isEmpty()?segment:path+"/"+segment;boolean exists=false;for(int i=0;i<values.length();i++)if(path.equalsIgnoreCase(values.getString(i)))exists=true;if(!exists){values.put(path);changed=true;}}
+  if(changed)Store.write(foldersFile(),new JSONObject().put("version",1).put("folders",values).toString(),false);
+  return changed;
  }
  public synchronized boolean moveToFolder(String fileName,String folder)throws Exception{
   File file=store.safe(store.library,fileName);if(!file.isFile())throw new Exception("Library file not found.");
