@@ -163,7 +163,7 @@ public class PluginManager {
 
   public void bindMcpCredential(String id,String header,String credentialName)throws Exception{
     if(id==null||!id.matches("mcp_[A-Za-z0-9_-]{1,40}"))throw new Exception("Invalid MCP server ID.");
-    if(header==null||!header.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid HTTP authentication header name.");
+    if(!McpClient.isSafeCredentialHeader(header))throw new Exception("Invalid or reserved HTTP authentication header name.");
     if(credentialName==null||!credentialName.matches("[A-Za-z0-9._-]{1,64}"))throw new Exception("Invalid Vault credential name.");
     String secret=new VaultStore(context).get(credentialName);
     if(secret==null||secret.isEmpty())throw new Exception("That Vault entry is empty or unavailable.");
@@ -517,7 +517,7 @@ public class PluginManager {
       connection.setRequestProperty("Accept","application/json");
       if(credential!=null&&!credential.isEmpty()) {
         String header=action.optString("authHeader","Authorization");
-        if(!header.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid adapter authentication header.");
+        if(!McpClient.isSafeCredentialHeader(header))throw new Exception("Invalid or reserved adapter authentication header.");
         connection.setRequestProperty(header,action.optString("authPrefix","Bearer")+" "+credential);
       }
       if("POST".equals(method)||"PUT".equals(method)||"DELETE".equals(method)) {
