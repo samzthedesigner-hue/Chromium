@@ -23,7 +23,7 @@ public class TaskService extends Service {
   }
 
   @Override public int onStartCommand(Intent intent,int flags,int startId) {
-    startForeground(41,notification("Preparing queued work"));
+    startForeground(41,notification(running?"Background research is running":"Preparing queued work"));
     if(intent!=null&&"CANCEL_TASK".equals(intent.getAction())) {
       String id=intent.getStringExtra("task_id");
       if(activeAgent!=null&&id!=null&&id.equals(activeTaskId)) { cancelledTaskId=id;activeAgent.cancel(); }
