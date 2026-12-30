@@ -242,44 +242,34 @@ public class PluginManager {
     return result;
   }
 
-  public JSONObject install(String manifestUrl)throws Exception {
-    URL source=new URL(manifestUrl);
-    if(!"https".equalsIgnoreCase(source.getProtocol())||source.getUserInfo()!=null)throw new Exception("Adapter manifest must use HTTPS without embedded user information.");
-    if(isPrivateHost(source.getHost()))throw new Exception("Private or local manifest hosts are blocked.");
-    JSONObject manifest=fetchJson(manifestUrl);
+  private JSONObject validateRestManifest(JSONObject manifest,String manifestUrl)throws Exception{
     String id=manifest.optString("id","").trim();
     if(!id.matches("[A-Za-z0-9_-]{1,48}"))throw new Exception("Manifest id must contain 1–48 letters, numbers, underscores or hyphens.");
     String displayName=manifest.optString("name",id).trim();
     if(displayName.isEmpty()||displayName.length()>120)throw new Exception("Adapter name must contain 1–120 characters.");
-    File destination=store.safe(store.plugins,id+".json");
-    if(destination.exists())throw new Exception("This adapter is already installed. Remove the existing adapter before installing an updated manifest.");
     JSONArray actions=manifest.optJSONArray("actions");
     if(actions==null||actions.length()<1||actions.length()>30)throw new Exception("Manifest requires 1–30 actions.");
     java.util.HashSet<String> actionNames=new java.util.HashSet<>();
-    for(int i=0;i<actions.length();i++) {
-      JSONObject action=actions.getJSONObject(i);
-      String name=action.optString("name");
-      if(!name.matches("[A-Za-z0-9_-]{1,32}")||!actionNames.add(name))throw new Exception("Action names must be unique and contain 1–32 letters, numbers, underscores or hyphens.");if(id.length()+name.length()+9>64)throw new Exception("Adapter ID and action name are too long for a model tool name.");
+    for(int i=0;i<actions.length();i++){
+      JSONObject action=actions.getJSONObject(i);String name=action.optString("name");
+      if(!name.matches("[A-Za-z0-9_-]{1,32}")||!actionNames.add(name))throw new Exception("Action names must be unique and contain 1–32 letters, numbers, underscores or hyphens.");
+      if(id.length()+name.length()+9>64)throw new Exception("Adapter ID and action name are too long for a model tool name.");
       if(action.optString("description","").length()>500)throw new Exception("Adapter action descriptions are limited to 500 characters.");
       URL endpoint=new URL(action.optString("url"));
-      if(!"https".equalsIgnoreCase(endpoint.getProtocol())||endpoint.getUserInfo()!=null)throw new Exception("All adapter actions must use HTTPS without embedded user information.");
-      if(isPrivateHost(endpoint.getHost()))throw new Exception("Private or local adapter action hosts are blocked.");
-      String method=action.optString("method","GET").toUpperCase(Locale.US);
-      if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))
-        throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
-      String header=action.optString("authHeader","Authorization");
-      String prefix=action.optString("authPrefix","Bearer");
-      if(!header.matches("[A-Za-z0-9-]{1,64}")||!prefix.matches("[A-Za-z0-9._ -]{0,32}"))throw new Exception("Invalid adapter authentication header configuration.");
+      if(!"https".equalsIgnoreCase(endpoint.getProtocol())||endpoint.getUserInfo()!=null||isPrivateHost(endpoint.getHost()))throw new Exception("All adapter actions must use public HTTPS without embedded user information.");
       if(endpoint.toString().length()>2000)throw new Exception("Adapter action URLs are limited to 2,000 characters.");
+      String method=action.optString("method","GET").toUpperCase(Locale.US);
+      if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
+      String header=action.optString("authHeader","Authorization"),prefix=action.optString("authPrefix","Bearer");
+      if(!header.matches("[A-Za-z0-9-]{1,64}")||!prefix.matches("[A-Za-z0-9._ -]{0,32}"))throw new Exception("Invalid adapter authentication header configuration.");
       JSONObject schema=action.optJSONObject("parameters");
-      if(schema!=null&&(!"object".equals(schema.optString("type","object"))||schema.optJSONObject("properties")==null))
-        throw new Exception("Adapter action parameters must be a JSON object schema with a properties object.");
+      if(schema!=null&&(!"object".equals(schema.optString("type","object"))||schema.optJSONObject("properties")==null))throw new Exception("Adapter action parameters must be a JSON object schema with a properties object.");
       if(schema!=null&&schema.toString().length()>20000)throw new Exception("Adapter action parameter schemas are limited to 20 KB.");
       JSONObject properties=schema==null?new JSONObject():schema.optJSONObject("properties");
       if(properties.length()>50)throw new Exception("An adapter action may define at most 50 parameters.");
-      java.util.Iterator<String> propertyNames=properties.keys();
-      while(propertyNames.hasNext()){
-        String property=propertyNames.next();JSONObject definition=properties.optJSONObject(property);
+      java.util.Iterator<String> names=properties.keys();
+      while(names.hasNext()){
+        String property=names.next();JSONObject definition=properties.optJSONObject(property);
         if(!property.matches("[A-Za-z0-9_-]{1,64}")||definition==null)throw new Exception("Adapter parameter names and definitions must be valid JSON Schema properties.");
         String type=definition.optString("type","string");
         if(!java.util.Arrays.asList("string","integer","number","boolean","array","object").contains(type))throw new Exception("Unsupported adapter parameter type: "+type);
@@ -290,11 +280,20 @@ public class PluginManager {
       java.util.regex.Matcher placeholders=java.util.regex.Pattern.compile("\\{([A-Za-z0-9_-]+)\\}").matcher(endpoint.toString());
       while(placeholders.find())if(!properties.has(placeholders.group(1)))throw new Exception("URL path parameter "+placeholders.group(1)+" must be declared in the action parameters schema.");
     }
-    // A remote manifest must never select which private Vault entry Chromium reads.
     manifest.put("id",id).put("name",displayName).put("credentialKey","").put("installedFrom",manifestUrl)
       .put("installedAt",System.currentTimeMillis()).put("enabled",true);
     manifest.remove("apiKey");manifest.remove("token");manifest.remove("password");manifest.remove("secret");
     manifest.remove("access_token");manifest.remove("refresh_token");manifest.remove("client_secret");
+    return manifest;
+  }
+
+  public JSONObject install(String manifestUrl)throws Exception {
+    URL source=new URL(manifestUrl);
+    if(!"https".equalsIgnoreCase(source.getProtocol())||source.getUserInfo()!=null)throw new Exception("Adapter manifest must use HTTPS without embedded user information.");
+    if(isPrivateHost(source.getHost()))throw new Exception("Private or local manifest hosts are blocked.");
+    JSONObject manifest=validateRestManifest(fetchJson(manifestUrl),manifestUrl);
+    File destination=store.safe(store.plugins,manifest.optString("id")+".json");
+    if(destination.exists())throw new Exception("This adapter is already installed. Remove it or use Update.");
     Store.write(destination,manifest.toString(),false);
     return manifest;
   }
