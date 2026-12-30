@@ -11,7 +11,7 @@ public class TaskService extends Service {
   private static final String CHANNEL="chromium_tasks";
   private volatile boolean running;
   private volatile Agent activeAgent;
-  private volatile String activeTaskId;
+  private volatile String activeTaskId;\n  private volatile String cancelledTaskId;
 
   @Override public void onCreate() {
     super.onCreate();
@@ -25,7 +25,7 @@ public class TaskService extends Service {
     startForeground(41,notification("Preparing queued work"));
     if(intent!=null&&"CANCEL_TASK".equals(intent.getAction())) {
       String id=intent.getStringExtra("task_id");
-      if(activeAgent!=null&&id!=null&&id.equals(activeTaskId)) activeAgent.cancel();
+      if(activeAgent!=null&&id!=null&&id.equals(activeTaskId)) { cancelledTaskId=id;activeAgent.cancel(); }
       else if(!running) { stopForeground(true);stopSelf(); }
       return START_NOT_STICKY;
     }
