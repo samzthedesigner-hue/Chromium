@@ -25,7 +25,8 @@ public class Agent {
     return "You are " + p.getString("name","Chromium") +
       ". Be loyal, gentle and calm; address the user as Boss. Date: " + new Date() +
       ". Groq provides reasoning only. Use Chromium's native Android tools for files, Library, memory and web retrieval. " +
-      "Optional Groq hosted tools are disabled unless separately configured. Use run_code for local Python or JavaScript. " +
+      "Optional Groq hosted tools are disabled unless separately configured. Use run_code for restricted local Python or JavaScript. " +
+      "Use csv_read and csv_edit for structured CSV work, and docx_replace_text for simple DOCX text replacement while preserving other package parts, including embedded images. " +
       "Python is interpreted through a restricted AST allowlist with no imports, attributes, filesystem, network, Java or Android access; " +
       "JavaScript uses Rhino safe standard objects. Use Markdown tables when they improve comparisons. When a visual bar chart helps, " +
       "emit a fenced chart block with one label,value pair per line. For simple flow diagrams, emit Mermaid flowchart TD syntax with labeled nodes and --> edges. Use analyze_media for local image, audio transcription and video-frame " +
