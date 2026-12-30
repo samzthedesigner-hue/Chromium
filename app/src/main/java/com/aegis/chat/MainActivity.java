@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
   String visible=text+(attached.isEmpty()?"":"\\n[Attachments: "+android.text.TextUtils.join(", ",attached)+"]");
   add("user",visible);send.setText("Stop");
   Agent a=agent=new Agent();
-  JSONArray snapshot=new JSONArray(history.toString());
+  JSONArray snapshot;try{snapshot=new JSONArray(history.toString());}catch(org.json.JSONException e){agent=null;send.setText("Send");status.setText("Could not prepare chat history: "+e.getMessage());return;}
   Tools tool=new Tools(store,this::confirm);
   new Thread(()->{
     String answer;
