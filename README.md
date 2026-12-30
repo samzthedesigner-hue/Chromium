@@ -39,3 +39,4 @@ GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 
 Adapter manifests cannot choose a Vault credential. The user explicitly binds a Vault entry from the Installed adapters screen; mutating POST/PUT/DELETE calls require foreground confirmation, and background research is restricted to GET actions. See docs/PLUGIN_ADAPTER.md.
 
 - CSV Library files can be read, summarized, and edited (cell updates, row additions/deletions, and column renaming) with explicit save confirmation. DOCX text replacement updates `word/document.xml` while retaining other package parts, including embedded images; replacement is limited to text contained in individual Word text runs.
+- Library imports are SHA-256 indexed; duplicate groups can be inspected and duplicate copies removed with explicit confirmation.
