@@ -387,4 +387,27 @@ public class ChromiumCoreInstrumentedTest {
     assertFalse(normalizedProperties.getJSONObject("filter").has("oneOf"));
   }
 
+
+  @Test public void mcpParameterHeadersRouteNestedValuesAndEncodeUnsafeText() throws Exception {
+    org.json.JSONObject nestedProperties=new org.json.JSONObject()
+      .put("account",new org.json.JSONObject().put("type","integer").put("x-mcp-header","Account"));
+    org.json.JSONObject schema=new org.json.JSONObject().put("type","object").put("properties",
+      new org.json.JSONObject()
+        .put("tenant",new org.json.JSONObject().put("type","string").put("x-mcp-header","Tenant"))
+        .put("enabled",new org.json.JSONObject().put("type","boolean").put("x-mcp-header","Enabled"))
+        .put("nested",new org.json.JSONObject().put("type","object").put("properties",nestedProperties)));
+    org.json.JSONObject args=new org.json.JSONObject().put("tenant","eu-west").put("enabled",true)
+      .put("nested",new org.json.JSONObject().put("account",42));
+    java.util.Map<String,String> headers=McpClient.parameterHeaders(schema,args);
+    assertEquals("eu-west",headers.get("Mcp-Param-Tenant"));
+    assertEquals("true",headers.get("Mcp-Param-Enabled"));
+    assertEquals("42",headers.get("Mcp-Param-Account"));
+    String encoded=McpClient.encodeParameterHeaderValue(" hello 世界 ","string");
+    assertTrue(encoded.startsWith("=?base64?")&&encoded.endsWith("?="));
+    String payload=encoded.substring("=?base64?".length(),encoded.length()-2);
+    assertEquals(" hello 世界 ",new String(android.util.Base64.decode(payload,android.util.Base64.DEFAULT),"UTF-8"));
+    try{McpClient.encodeParameterHeaderValue(9007199254740992L,"integer");fail("Unsafe integers must be rejected.");}
+    catch(Exception expected){assertTrue(expected.getMessage().contains("safe JavaScript integers"));}
+  }
+
 }
