@@ -35,7 +35,7 @@ public final class DocxEditor {
     if(find==null||find.isEmpty()||find.length()>10000||replacement==null||replacement.length()>10000)
       throw new Exception("Find and replacement text must be within the 1–10,000 character limits.");
     if(source.length()>100000000L)throw new Exception("DOCX source exceeds the 100 MB processing limit.");
-    int total=0,documentFound=0;long expanded=0;boolean documentSeen=false;
+    int total=0;long expanded=0;boolean documentSeen=false;
     try(ZipInputStream input=new ZipInputStream(new FileInputStream(source));
         ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(output))){
       ZipEntry entry;
@@ -47,7 +47,6 @@ public final class DocxEditor {
           int[] changed={0};
           bytes=replaceXml(bytes,find,replacement,changed);
           total+=changed[0];
-          if("word/document.xml".equals(entry.getName()))documentFound=changed[0];
         }
         ZipEntry copy=new ZipEntry(entry.getName());
         if(entry.getTime()>=0)copy.setTime(entry.getTime());
@@ -74,7 +73,7 @@ public final class DocxEditor {
 
   private static byte[] replaceXml(byte[] source,String find,String replacement,int[] count)throws Exception{
     DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();
-    factory.setNamespaceAware(true);factory.setExpandEntityReferences(false);factory.setXIncludeAware(false);
+    factory.setNamespaceAware(true);factory.setExpandEntityReferences(false);try{factory.setXIncludeAware(false);}catch(Exception ignored){}
     try{factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING,true);}catch(Exception ignored){}
     try{factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);}catch(Exception ignored){}
     try{factory.setFeature("http://xml.org/sax/features/external-general-entities",false);}catch(Exception ignored){}
@@ -83,7 +82,7 @@ public final class DocxEditor {
     NodeList paragraphs=document.getElementsByTagNameNS(WORD_NS,"p");
     for(int p=0;p<paragraphs.getLength();p++){
       List<Element> nodes=new ArrayList<>();
-      collectTextNodes(paragraphs.item(p),nodes,true);
+      collectTextNodes(paragraphs.item(p),nodes);
       int cursor=0;
       while(true){
         StringBuilder joined=new StringBuilder();
@@ -121,14 +120,14 @@ public final class DocxEditor {
     return output.toByteArray();
   }
 
-  private static void collectTextNodes(Node parent,List<Element> out,boolean root){
+  private static void collectTextNodes(Node parent,List<Element> out){
     NodeList children=parent.getChildNodes();
     for(int i=0;i<children.getLength();i++){
       Node child=children.item(i);
       if(child.getNodeType()!=Node.ELEMENT_NODE)continue;
       if(WORD_NS.equals(child.getNamespaceURI())&&"p".equals(child.getLocalName()))continue;
       if(WORD_NS.equals(child.getNamespaceURI())&&"t".equals(child.getLocalName()))out.add((Element)child);
-      else collectTextNodes(child,out,false);
+      else collectTextNodes(child,out);
     }
   }
 
