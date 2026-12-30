@@ -23,7 +23,9 @@ public class Tools {
     if(name.equals("cancel_task"))return new TaskQueue(store.context,store).remove(a.getString("id"))?"Task removed.":"Task not found.";
     if(name.startsWith("adapter_"))return new PluginManager(store.context,store).invokeTool(name,a);
     if(name.equals("fetch_url"))return fetch(a.getString("url"));
-    if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));\n    if(name.equals("image_search"))return ImageSearch.search(a.getString("query"));\n    if(name.equals("save_image"))return ImageSearch.save(store.context,library,a.getString("image_url"),a.getString("title"));
+    if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));
+    if(name.equals("image_search"))return ImageSearch.search(a.getString("query"));
+    if(name.equals("save_image"))return ImageSearch.save(store.context,library,a.getString("image_url"),a.getString("title"));
     if(name.equals("calculate"))return String.valueOf(Calculator.eval(a.getString("expression")));
     if(name.equals("csv_summary"))return csvSummary(a.getString("name"),a.getString("column"));
     if(name.equals("json_query"))return jsonQuery(a.getString("name"),a.getString("path"));
