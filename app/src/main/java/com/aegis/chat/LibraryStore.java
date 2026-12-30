@@ -33,7 +33,7 @@ public class LibraryStore{
   }
   java.util.Collections.sort(results,(a,b)->Integer.compare(b.optInt("score"),a.optInt("score")));
   StringBuilder out=new StringBuilder();
-  for(JSONObject item:results){String line=item.optString("name")+": "+item.optString("snippet")+"\\n";if(out.length()+line.length()>limit)break;out.append(line);}
+  for(JSONObject item:results){String line=item.optString("name")+": "+item.optString("snippet")+"\n";if(out.length()+line.length()>limit)break;out.append(line);}
   return out.length()==0?"No indexed matches.":out.toString();
  }
  public synchronized JSONArray duplicateGroups()throws Exception{
