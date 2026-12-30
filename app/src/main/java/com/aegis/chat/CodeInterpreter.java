@@ -37,12 +37,15 @@ public final class CodeInterpreter {
       cx.setMaximumInterpreterStackDepth(100);
       cx.setClassShutter(className->false);
       Scriptable scope=cx.initSafeStandardObjects();
-      ScriptableObject.putProperty(scope,"print",new BaseFunction(){
+      BaseFunction printFunction=new BaseFunction(){
         @Override public Object call(Context context,Scriptable scope,Scriptable thisObj,Object[] args){
           for(int i=0;i<args.length;i++){if(i>0)output.append(' ');output.append(Context.toString(args[i]));if(output.length()>50000)throw new EvaluatorException("Output limit exceeded (50 KB).");}
           output.append('\n');if(output.length()>50000)throw new EvaluatorException("Output limit exceeded (50 KB).");return Context.getUndefinedValue();
         }
-      });
+      };
+      printFunction.setParentScope(scope);
+      printFunction.setPrototype(ScriptableObject.getFunctionPrototype(scope));
+      ScriptableObject.putProperty(scope,"print",printFunction);
       Object result=cx.evaluateString(scope,source,"ChromiumSandbox",1,null);
       String value=result==null||result==Context.getUndefinedValue()?"":Context.toString(result);
       if(output.length()==0&& !value.isEmpty())output.append(value);
