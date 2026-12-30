@@ -10,7 +10,7 @@ android {
         versionCode 3
         versionName '3.0.0'
     }
-    compileOptions {
+    buildTypes {\n        debug { minifyEnabled false }\n        release { minifyEnabled false; signingConfig signingConfigs.debug }\n    }\n    compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
