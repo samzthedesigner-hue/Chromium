@@ -35,9 +35,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub-hosted Ubuntu runners already include the Android SDK.
+      # Avoid android-actions/setup-android@v3: its legacy tools bootstrap fails on current runner images.
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses >/dev/null
