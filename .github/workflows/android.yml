@@ -1,4 +1,5 @@
-name: Chromium Android CI and Release
+name: Chromium Android Build
+
 on:
   push:
     branches: [main]
@@ -6,42 +7,81 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: write
+
+concurrency:
+  group: chromium-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    runs-on: ubuntu-24.04
+  android:
+    name: Build and test Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - uses: android-actions/setup-android@v3
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Build APKs
-        run: gradle --no-daemon testDebugUnitTest assembleDebug assembleRelease
-      - name: Enforce 150 MiB APK ceiling
+          cache-read-only: false
+
+      - name: Run unit tests
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: Run Android lint
+        run: gradle --no-daemon lintDebug
+
+      - name: Build debug and release APKs
+        run: gradle --no-daemon assembleDebug assembleRelease
+
+      - name: Enforce 150 MiB APK limit
         shell: bash
         run: |
           set -euo pipefail
-          find app/build/outputs/apk -name '*.apk' -print0 | while IFS= read -r -d '' apk; do
-            bytes=$(stat -c%s "$apk")
+          mapfile -d '' apks < <(find app/build/outputs/apk -type f -name '*.apk' -print0)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "No APKs were produced."
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            bytes=$(stat -c '%s' "$apk")
             echo "$apk: $bytes bytes"
-            test "$bytes" -le 157286400 || { echo "APK exceeds 150 MiB"; exit 1; }
+            if [ "$bytes" -gt 157286400 ]; then
+              echo "APK exceeds the 150 MiB limit: $apk"
+              exit 1
+            fi
           done
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: chromium-apks
+          name: chromium-android-apks
           path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: |
-            app/build/outputs/apk/release/*.apk
+          files: app/build/outputs/apk/release/*.apk
