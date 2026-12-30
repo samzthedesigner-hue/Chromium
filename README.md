@@ -3,7 +3,7 @@
 Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds separate arm64-v8a and x86_64 debug/release APKs, runs tests/lint, enforces a 150 MiB maximum per APK, and publishes tagged builds as GitHub Releases. Use the arm64-v8a release APK on most Android phones.
+Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds separate arm64-v8a and x86_64 debug/release APKs, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum per APK, and publishes tagged builds as GitHub Releases. Full builds are started manually or by a release tag; ordinary source commits do not trigger partial builds. Use the arm64-v8a release APK on most Android phones.
 
 ## Architecture
 - **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
@@ -11,7 +11,7 @@ Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub 
 - **Library**: separate reusable private file store with metadata/hash index, attachment chips/removal, import progress, in-app image/audio/video/PDF previews, and persistent OCR/media-analysis caches that are reused across chats.
 - **Rendering**: Markdown headings and tables, native Mermaid TD/TB flowcharts, bar charts, copyable code blocks, local Python/JavaScript execution controls, and one-tap response copying.
 - **Memory**: separate persistent fact store.
-- **Tasks**: persistent queue, Android AlarmManager scheduling, foreground notifications, saved agent/tool checkpoints, automatic continuation across reasoning batches, and retry after rate limits or errors. There is no app-imposed daily task counter; Android may defer alarms and enforce foreground-service limits.
+- **Tasks**: persistent queue, WorkManager scheduling across process death and device reboot, foreground notifications, checkpointed execution, automatic continuation across reasoning batches, and retry after rate limits or errors. Android 15+ data-sync foreground-service time limits are handled by saving state and resuming from the last checkpoint. There is no app-imposed daily task counter; Android may defer alarms and enforce foreground-service limits.
 - **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
 - **Voice**: Android system speech recognition for dictation, plus a bundled offline American male TTS voice (Joe, CC0 1.0) with sherpa-onnx and a local en-US lexicon, fetched and packaged by GitHub Actions. Android-installed English voices remain an optional fallback/alternative.
 - **Audio attachments**: Android 13+ on-device speech recognition can transcribe compatible imported audio files using Android's audio-source input; availability depends on the device's installed recognizer. Video audio is extracted locally where its codec/container is supported. Older Android versions retain microphone dictation but cannot use this file-input path.
@@ -32,7 +32,7 @@ The app requests access to files through Android's Storage Access Framework. API
 
 ## Build and release
 
-GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. It runs Python sandbox tests, Android unit tests, Android lint and Android 15 and Android 16 emulator launch smoke tests, builds debug and release APKs, enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
+GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. The complete APK variants are assembled first, followed by Python sandbox tests, Android unit tests, Android lint and Android 15 and Android 16 emulator launch smoke tests. The workflow enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
 
 ## Plugin credential safety
 
