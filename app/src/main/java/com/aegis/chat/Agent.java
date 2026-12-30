@@ -61,7 +61,7 @@ public class Agent {
         msgs.put(0,new JSONObject().put("role","system").put("content",systemMessage));
       else msgs.put(0,new JSONObject().put("role","system").put("content",systemMessage));
     } else {
-      msgs = new JSONArray().put(new JSONObject().put("role","system").put("content",system(p,s)));
+      msgs = new JSONArray().put(new JSONObject().put("role","system").put("content",systemMessage));
       for (int i=Math.max(0,history.length()-12);i<history.length();i++) msgs.put(history.get(i));
     }
     String model = p.getString("agent_model","openai/gpt-oss-20b");
