@@ -11,7 +11,8 @@ public class TaskService extends Service {
   private static final String CHANNEL="chromium_tasks";
   private volatile boolean running;
   private volatile Agent activeAgent;
-  private volatile String activeTaskId;\n  private volatile String cancelledTaskId;
+  private volatile String activeTaskId;
+  private volatile String cancelledTaskId;
 
   @Override public void onCreate() {
     super.onCreate();
@@ -85,6 +86,7 @@ public class TaskService extends Service {
           activeAgent=null;activeTaskId=null;
 
           if("Stopped.".equals(result)) {
+            cancelledTaskId=null;
             notifyProgress("Cancelled: "+task.optString("title"));
             continue;
           }
@@ -108,6 +110,7 @@ public class TaskService extends Service {
           }
         } catch(Exception error) {
           activeAgent=null;activeTaskId=null;
+          if(id.equals(cancelledTaskId)){cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;}
           queue.defer(id,error.getMessage(),System.currentTimeMillis()+900000L);
           ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
             .notify(42,notification("Task paused; retry scheduled: "+error.getMessage()));
