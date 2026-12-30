@@ -10,7 +10,7 @@ public class Tools {
   private final Store store; private final Confirm confirm; private final MemoryStore memory; private final LibraryStore library; private final boolean background;
   public Tools(Store s,Confirm c){this(s,c,false);} public Tools(Store s,Confirm c,boolean background){store=s;confirm=c;this.background=background;memory=new MemoryStore(s);library=new LibraryStore(s);}
   private static JSONObject def(String n,String d,String...args)throws Exception{JSONObject p=new JSONObject();JSONArray r=new JSONArray();for(String a:args){p.put(a,new JSONObject().put("type","string"));r.put(a);}return new JSONObject().put("type","function").put("function",new JSONObject().put("name",n).put("description",d).put("parameters",new JSONObject().put("type","object").put("properties",p).put("required",r)));}
-  public void addDefs(JSONArray a)throws Exception{a.put(def("remember","Save a non-sensitive lasting user fact","fact"));a.put(def("list_files","List workspace files"));a.put(def("read_file","Read a workspace file","name"));a.put(def("write_file","Create or overwrite a workspace file","name","content"));a.put(def("append_file","Append to a workspace file","name","content"));a.put(def("delete_file","Delete a workspace file after confirmation","name"));a.put(def("fetch_url","Fetch a public HTTPS webpage or API","url"));a.put(def("web_search","Search the web using Chromium native search","query"));a.put(def("image_search","Search Wikimedia Commons for reusable images and return source and license details","query"));a.put(def("save_image","Save a Wikimedia Commons image and its source/license attribution into the persistent Library","image_url","title","source_page","license","artist"));a.put(def("calculate","Evaluate a basic arithmetic expression safely","expression"));a.put(def("run_code","Execute restricted local Python or JavaScript. Python runs in a whitelisted AST interpreter with no imports, attributes, filesystem, network, Java or Android access; JavaScript runs in Rhino safe standard objects.","language","source"));a.put(def("csv_summary","Run local statistics on a CSV Library file","name","column"));a.put(def("csv_read","Read a CSV Library file as structured rows","name"));a.put(csvEditDefinition());a.put(def("json_query","Read a value from a JSON Library file using a dotted path","name","path"));a.put(def("library_search","Search reusable Library filenames and supported text","query"));a.put(def("ocr_file","Extract text from an image or PDF stored in the Library","name"));a.put(def("analyze_media","Analyze a Library image, transcribe audio with Android on-device speech recognition, or inspect video frames and embedded audio","name"));a.put(def("schedule_task","Queue a persistent research or task request for later execution","title","prompt","delay_hours","cadence"));a.put(def("list_tasks","List queued and completed tasks"));a.put(def("cancel_task","Cancel a queued task by ID","id"));new PluginManager(store.context,store).addToolDefinitions(a);a.put(def("list_library","List Library files"));}
+  public void addDefs(JSONArray a)throws Exception{a.put(def("remember","Save a non-sensitive lasting user fact","fact"));a.put(def("list_files","List workspace files"));a.put(def("read_file","Read a workspace file","name"));a.put(def("write_file","Create or overwrite a workspace file","name","content"));a.put(def("append_file","Append to a workspace file","name","content"));a.put(def("delete_file","Delete a workspace file after confirmation","name"));a.put(def("fetch_url","Fetch a public HTTPS webpage or API","url"));a.put(def("web_search","Search the web using Chromium native search","query"));a.put(def("image_search","Search Wikimedia Commons for reusable images and return source and license details","query"));a.put(def("save_image","Save a Wikimedia Commons image and its source/license attribution into the persistent Library","image_url","title","source_page","license","artist"));a.put(def("calculate","Evaluate a basic arithmetic expression safely","expression"));a.put(def("run_code","Execute restricted local Python or JavaScript. Python runs in a whitelisted AST interpreter with no imports, attributes, filesystem, network, Java or Android access; JavaScript runs in Rhino safe standard objects.","language","source"));a.put(def("csv_summary","Run local statistics on a CSV Library file","name","column"));a.put(def("csv_read","Read a CSV Library file as structured rows","name"));a.put(csvEditDefinition());a.put(def("docx_replace_text","Replace text inside a DOCX document while preserving all other package parts, including embedded images","name","find","replace"));a.put(def("json_query","Read a value from a JSON Library file using a dotted path","name","path"));a.put(def("library_search","Search reusable Library filenames and supported text","query"));a.put(def("ocr_file","Extract text from an image or PDF stored in the Library","name"));a.put(def("analyze_media","Analyze a Library image, transcribe audio with Android on-device speech recognition, or inspect video frames and embedded audio","name"));a.put(def("schedule_task","Queue a persistent research or task request for later execution","title","prompt","delay_hours","cadence"));a.put(def("list_tasks","List queued and completed tasks"));a.put(def("cancel_task","Cancel a queued task by ID","id"));new PluginManager(store.context,store).addToolDefinitions(a);a.put(def("list_library","List Library files"));}
   private static JSONObject csvEditDefinition()throws Exception{
     JSONObject properties=new JSONObject()
       .put("name",new JSONObject().put("type","string").put("description","CSV filename in Library"))
@@ -43,6 +43,7 @@ public class Tools {
     if(name.equals("csv_summary"))return csvSummary(a.getString("name"),a.getString("column"));
     if(name.equals("csv_read"))return csvRead(a.getString("name"));
     if(name.equals("csv_edit"))return csvEdit(a);
+    if(name.equals("docx_replace_text"))return docxReplaceText(a);
     if(name.equals("json_query"))return jsonQuery(a.getString("name"),a.getString("path"));
     File f=store.file(a.getString("name"));if(name.equals("read_file"))return f.exists()?cut(Store.read(f)):"File not found";
     if(name.equals("append_file")){if(confirm==null||!confirm.ask("Append to "+f.getName()+"?"))return "User refused.";Store.write(f,a.getString("content"),true);return "Appended.";}
@@ -122,6 +123,43 @@ public class Tools {
     for(java.util.List<String> row:rows){for(int i=0;i<row.size();i++){if(i>0)out.append(',');String value=row.get(i)==null?"":row.get(i);if(value.indexOf(',')>=0||value.indexOf('"')>=0||value.indexOf('\n')>=0||value.indexOf('\r')>=0)out.append('"').append(value.replace("\"","\"\"")).append('"');else out.append(value);}out.append("\r\n");}
     return out.toString();
   }
+
+  private String docxReplaceText(JSONObject args)throws Exception{
+    String name=args.getString("name"),find=args.getString("find"),replacement=args.optString("replace","");
+    if(!name.toLowerCase(java.util.Locale.US).endsWith(".docx"))throw new Exception("Only DOCX Library files can be edited by this operation.");
+    if(find.isEmpty()||find.length()>10000||replacement.length()>10000)throw new Exception("Find and replacement text must be between 1 and 10,000 characters.");
+    if(confirm==null||!confirm.ask("Replace text in "+name+"? Embedded images and other DOCX package parts will be preserved."))return "User refused the document edit.";
+    File source=store.safe(store.library,name),temp=File.createTempFile("chromium-docx-",".docx",store.context.getCacheDir());
+    int[] count={0};
+    try(java.util.zip.ZipInputStream input=new java.util.zip.ZipInputStream(new java.io.FileInputStream(source));
+        java.util.zip.ZipOutputStream output=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(temp))){
+      java.util.zip.ZipEntry entry;
+      while((entry=input.getNextEntry())!=null){
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n,total=0;
+        while((n=input.read(buffer))!=-1){total+=n;if(total>50000000)throw new Exception("A DOCX package part exceeds the 50 MB edit limit.");bytes.write(buffer,0,n);}
+        byte[] content=bytes.toByteArray();
+        if("word/document.xml".equals(entry.getName())){
+          String xml=new String(content,"UTF-8");
+          java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("(<w:t(?:\\\\s+[^>]*)?>)(.*?)(</w:t>)",java.util.regex.Pattern.DOTALL);
+          java.util.regex.Matcher matcher=pattern.matcher(xml);StringBuffer changed=new StringBuffer();
+          while(matcher.find()){
+            String decoded=matcher.group(2).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\\\"").replace("&apos;","'");
+            int occurrences=0,at=0;while((at=decoded.indexOf(find,at))>=0){occurrences++;at+=find.length();}
+            if(occurrences>0){count[0]+=occurrences;String updated=xmlEscape(decoded.replace(find,replacement));matcher.appendReplacement(changed,java.util.regex.Matcher.quoteReplacement(matcher.group(1)+updated+matcher.group(3)));}
+            else matcher.appendReplacement(changed,java.util.regex.Matcher.quoteReplacement(matcher.group()));
+          }
+          matcher.appendTail(changed);content=changed.toString().getBytes("UTF-8");
+        }
+        java.util.zip.ZipEntry copy=new java.util.zip.ZipEntry(entry.getName());copy.setTime(entry.getTime());output.putNextEntry(copy);output.write(content);output.closeEntry();input.closeEntry();
+      }
+    }catch(Exception e){temp.delete();throw e;}
+    if(count[0]==0){temp.delete();return "No matching text was found in the DOCX document.";}
+    try(java.io.FileInputStream input=new java.io.FileInputStream(temp)){library.importFile(name,input,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");}
+    finally{temp.delete();}
+    return "Replaced "+count[0]+" occurrence(s) in "+name+". Other DOCX package parts, including embedded images, were retained.";
+  }
+
+  private String xmlEscape(String value){return value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
 
   private String jsonQuery(String name,String path)throws Exception{JSONObject root=new JSONObject(Store.read(store.safe(store.library,name)));Object v=root;for(String part:path.split("\\.")){if(v instanceof JSONObject)v=((JSONObject)v).get(part);else if(v instanceof JSONArray)v=((JSONArray)v).get(Integer.parseInt(part));else throw new Exception("Path does not resolve through an object or array");}return v instanceof JSONObject||v instanceof JSONArray?v.toString():String.valueOf(v);}
   private static String names(File[] fs){if(fs==null||fs.length==0)return "No files.";StringBuilder b=new StringBuilder();for(File f:fs)b.append(f.getName()).append(" ( ").append(f.length()).append(" bytes)\n");return b.toString();}
