@@ -126,37 +126,33 @@ public class MainActivity extends Activity {
   details.append(bound.isEmpty()?"\\nNo legacy Vault credential bound":"\\nLegacy Vault credential: "+bound);
   details.append("\\nConnection: ").append(adapter.optString("connectionState","installed"));
   if(mcp){
+    String endpoint=adapter.optString("url","");
+    try{details.append("\\nRemote endpoint: ").append(new java.net.URL(endpoint).getHost());}catch(Exception ignored){}
     JSONArray headers=adapter.optJSONArray("remoteHeaders");
     if(headers!=null&&headers.length()>0){details.append("\\nAuthentication headers:");for(int i=0;i<headers.length();i++){JSONObject h=headers.optJSONObject(i);if(h!=null)details.append("\\n• ").append(h.optString("name",""));}}
     JSONObject bindings=adapter.optJSONObject("credentialBindings");
     if(bindings!=null){java.util.Iterator<String> it=bindings.keys();while(it.hasNext()){String header=it.next();details.append("\\nBound ").append(header).append(": ").append(bindings.optString(header));}}
   }
   JSONArray actions=mcp?adapter.optJSONArray("tools"):adapter.optJSONArray("actions");
-  if(actions!=null){details.append("\\n\\nAvailable ").append(mcp?"MCP tools":"actions").append(":");for(int i=0;i<actions.length();i++){JSONObject action=actions.optJSONObject(i);if(action!=null)details.append("\\n• ").append(action.optString("name")).append(" — ").append(action.optString("description",""));}}
+  if(actions!=null){details.append("\\n\\nAvailable ").append(mcp?"MCP tools":"actions").append(":");for(int i=0;i<actions.length();i++){JSONObject action=actions.optJSONObject(i);if(action!=null){details.append("\\n• ").append(action.optString("name"));if(!mcp){details.append(" [").append(action.optString("method","GET")).append("]");try{details.append(" → ").append(new java.net.URL(action.optString("url")).getHost());}catch(Exception ignored){}}details.append(" — ").append(action.optString("description",""));}}}
   if(adapter.has("discoveryError"))details.append("\\n\\nDiscovery: ").append(adapter.optString("discoveryError"));
   java.util.ArrayList<String> choices=new java.util.ArrayList<>();
   choices.add("Bind / change Vault credential");
   choices.add(enabled?"Disable plugin":"Enable plugin");
   choices.add("Update plugin");
-  if(mcp){choices.add("Manage tool permissions");choices.add("Test connection / refresh tools");}else{choices.add("Test connection");choices.add("Manage action permissions");}
+  if(mcp){choices.add("Manage tool permissions");choices.add("Test connection / refresh tools");}
+  else{choices.add("Test connection");choices.add("Manage action permissions");}
   choices.add("Remove plugin");
   new AlertDialog.Builder(this).setTitle(adapter.optString("name",id)).setMessage(details.toString()).setItems(choices.toArray(new String[0]),(d,w)->{
     if(w==0)bindAdapterCredential(id);
     else if(w==1){try{new PluginManager(this,store).setEnabled(id,!enabled);status.setText(enabled?"Plugin disabled.":"Plugin enabled. New chats will have its tools.");}catch(Exception e){status.setText(e.getMessage());}}
     else if(w==2){status.setText("Updating plugin…");new Thread(()->{try{JSONObject updated=new PluginManager(this,store).update(id);runOnUiThread(()->{status.setText("Plugin updated.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("Plugin update failed: "+e.getMessage()));}},"Chromium-Plugin-Update").start();}
     else if(mcp&&w==3)manageMcpToolPermissions(id);
-    else if(mcp&&w==4){new Thread(()->{try{JSONObject updated=new PluginManager(this,store).refreshMcpTools(id);runOnUiThread(()->{status.setText("Discovered "+updated.optJSONArray("tools").length()+" MCP tools.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("MCP tool discovery failed: "+e.getMessage()));}},"Chromium-MCP-Discovery").start();}
-    else if(!mcp&&w==3)testAdapterConnection(id);
-    else if(!mcp&&w==4)manageRestActionPermissions(id);
+    else if(mcp&&w==4)testAdapterConnection(id);
+    else if(!mcp&&w==3)manageRestActionPermissions(id);
+    else if(!mcp&&w==4)testAdapterConnection(id);
     else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
   }).setNegativeButton("Close",null).show();
- }
- private void testAdapterConnection(String id){
-  status.setText("Testing plugin connection…");
-  new Thread(()->{
-    try{String result=new PluginManager(this,store).testConnection(id);runOnUiThread(()->status.setText(result));}
-    catch(Exception e){runOnUiThread(()->status.setText("Connection test failed: "+e.getMessage()));}
-  },"Chromium-Plugin-Connection-Test").start();
  }
  private void manageRestActionPermissions(String id){
   try{
