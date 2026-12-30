@@ -49,6 +49,17 @@ public class TaskService extends Service {
     ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(41,notification(message));
   }
 
+  private Notification completionNotification(String message) {
+    Notification.Builder builder=Build.VERSION.SDK_INT>=26
+      ?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
+    return builder.setContentTitle("Chromium").setContentText(message)
+      .setSmallIcon(android.R.drawable.stat_notify_sync).setAutoCancel(true).setOngoing(false).build();
+  }
+
+  private void notifyResult(String message) {
+    ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(42,completionNotification(message));
+  }
+
   private void runQueue(String requested) {
     Store store=new Store(this);
     TaskQueue queue=new TaskQueue(this,store);
@@ -93,14 +104,12 @@ public class TaskService extends Service {
           if(Agent.CONTINUE_REQUIRED.equals(result)) {
             long next=System.currentTimeMillis()+30000L;
             queue.defer(id,"Progress checkpoint saved. Continuing automatically.",next);
-            ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
-              .notify(42,notification("Research continues: "+task.optString("title")));
+            notifyResult("Research continues: "+task.optString("title"));
             continue;
           }
 
           queue.update(id,"completed",result);
-          ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
-            .notify(42,notification("Completed: "+task.optString("title")));
+          notifyResult("Completed: "+task.optString("title"));
 
           String cadence=task.optString("cadence","once");
           if("daily".equals(cadence)||"weekly".equals(cadence)) {
@@ -112,12 +121,11 @@ public class TaskService extends Service {
           activeAgent=null;activeTaskId=null;
           if(id.equals(cancelledTaskId)){cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;}
           queue.defer(id,error.getMessage(),System.currentTimeMillis()+900000L);
-          ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
-            .notify(42,notification("Task paused; retry scheduled: "+error.getMessage()));
+          notifyResult("Task paused; retry scheduled: "+error.getMessage());
         }
       }
     } catch(Exception error) {
-      notifyProgress("Queue error: "+error.getMessage());
+      notifyResult("Queue error: "+error.getMessage());
     } finally {
       activeAgent=null;activeTaskId=null;
       running=false;
