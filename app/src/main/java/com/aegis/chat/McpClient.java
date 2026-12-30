@@ -75,7 +75,7 @@ public final class McpClient {
         JSONObject result=request(manifest,credentials,session,"tools/list",params,true);
         JSONArray pageTools=result.optJSONArray("tools");
         if(pageTools!=null)for(int i=0;i<pageTools.length()&&tools.length()<200;i++){
-          JSONObject tool=pageTools.optJSONObject(i);if(tool!=null&&validTool(tool))tools.put(tool);
+          JSONObject tool=pageTools.optJSONObject(i);if(tool!=null&&isValidToolDefinition(tool))tools.put(tool);
         }
         cursor=result.optString("nextCursor",null);if(cursor==null||cursor.isEmpty())break;
       }
@@ -221,7 +221,7 @@ public final class McpClient {
       Object value=arguments.opt(propertyName);String declaredType=property.optString("type","");
       String headerName=property.optString("x-mcp-header","").trim();
       if(!headerName.isEmpty()){
-        if(!headerName.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid x-mcp-header name in the MCP tool schema.");
+        if(!isHttpToken(headerName))throw new Exception("Invalid x-mcp-header name in the MCP tool schema.");
         if(!"string".equals(declaredType)&&!"integer".equals(declaredType)&&!"boolean".equals(declaredType))
           throw new Exception("MCP x-mcp-header is supported only for string, integer and boolean parameters.");
         String encoded=encodeParameterHeaderValue(value,declaredType);
@@ -337,14 +337,53 @@ public final class McpClient {
     return !value.startsWith("mcp-param-");
   }
 
-  private static boolean validTool(JSONObject tool){
+  public static boolean isValidToolDefinition(JSONObject tool){
+    if(tool==null)return false;
     String name=tool.optString("name");JSONObject schema=tool.optJSONObject("inputSchema");
     if(name==null||name.trim().isEmpty()||name.length()>128||name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")||schema==null||!"object".equals(schema.optString("type","object"))||schema.toString().length()>20000)return false;
     JSONObject properties=schema.optJSONObject("properties");
-    if(properties!=null&&properties.length()>50)return false;
+    if(properties==null||properties.length()>50)return false;
     JSONArray required=schema.optJSONArray("required");
-    if(required!=null&&properties!=null)for(int i=0;i<required.length();i++)if(!properties.has(required.optString(i)))return false;
+    if(required!=null)for(int i=0;i<required.length();i++)if(!properties.has(required.optString(i)))return false;
+    return validateHeaderAnnotations(schema,new java.util.HashSet<String>(),0);
+  }
+
+  private static boolean validateHeaderAnnotations(JSONObject schema,java.util.Set<String> seen,int depth){
+    if(schema==null)return true;
+    if(depth>8)return false;
+    JSONObject properties=schema.optJSONObject("properties");if(properties==null)return true;
+    java.util.Iterator<String> keys=properties.keys();
+    while(keys.hasNext()){
+      JSONObject property=properties.optJSONObject(keys.next());if(property==null)continue;
+      if(property.has("x-mcp-header")){
+        String header=property.optString("x-mcp-header","").trim();
+        String type=property.optString("type","");
+        if(!isHttpToken(header)||(!"string".equals(type)&&!"integer".equals(type)&&!"boolean".equals(type)))return false;
+        if(!seen.add(header.toLowerCase(Locale.US)))return false;
+      }
+      String type=property.optString("type","");
+      if("object".equals(type)&&!validateHeaderAnnotations(property,seen,depth+1))return false;
+      if("array".equals(type)){
+        JSONObject items=property.optJSONObject("items");
+        if(items!=null&&"object".equals(items.optString("type"))&&!validateHeaderAnnotations(items,seen,depth+1))return false;
+      }
+    }
     return true;
+  }
+
+  private static boolean isHttpToken(String value){
+    if(value==null||value.isEmpty())return false;
+    String punctuation="!#$%&'*+-.^_|~";
+    for(int i=0;i<value.length();i++){
+      char ch=value.charAt(i);
+      if((ch>='0'&&ch<='9')||(ch>='A'&&ch<='Z')||(ch>='a'&&ch<='z')||punctuation.indexOf(ch)>=0||ch==96)continue;
+      return false;
+    }
+    return true;
+  }
+
+  private static boolean isMcpParamHeader(String value){
+    return value!=null&&value.regionMatches(true,0,"Mcp-Param-",0,10)&&isHttpToken(value.substring(10));
   }
 
   private static final ThreadLocal<String> LAST_SESSION=new ThreadLocal<>();
@@ -391,7 +430,7 @@ public final class McpClient {
       if(!session.protocol.isEmpty())connection.setRequestProperty("MCP-Protocol-Version",session.protocol);
       if(!session.id.isEmpty())connection.setRequestProperty("Mcp-Session-Id",session.id);
       if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet()){
-        if(!isSafeCredentialHeader(entry.getKey())&&!(CURRENT_PROTOCOL.equals(session.protocol)&&"tools/call".equals(method)&&entry.getKey().matches("(?i)Mcp-Param-[A-Za-z0-9-]{1,64}"))||entry.getValue()==null||entry.getValue().length()>8192||entry.getValue().indexOf('\r')>=0||entry.getValue().indexOf('\n')>=0)
+        if(!isSafeCredentialHeader(entry.getKey())&&!(CURRENT_PROTOCOL.equals(session.protocol)&&"tools/call".equals(method)&&isMcpParamHeader(entry.getKey()))||entry.getValue()==null||entry.getValue().length()>8192||entry.getValue().indexOf('\r')>=0||entry.getValue().indexOf('\n')>=0)
           throw new Exception("Invalid MCP authentication header.");
         connection.setRequestProperty(entry.getKey(),entry.getValue());
       }
