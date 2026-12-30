@@ -59,7 +59,7 @@ public class ChromiumCoreInstrumentedTest {
     OfflineVoice voice=new OfflineVoice(context);
     File wav=null;
     try {
-      wav=voice.synthesize("Hello Boss.");
+      wav=voice.synthesize("Hello Sir.");
       assertNotNull(wav);
       assertTrue(wav.length()>44);
     } finally {
@@ -249,6 +249,54 @@ public class ChromiumCoreInstrumentedTest {
     } finally {
       source.delete();
       if(rotated!=null)rotated.delete();
+    }
+  }
+
+  @Test public void mcpToolsAreExposedWithExplicitPermissionControls() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    Store store=new Store(context);
+    PluginManager manager=new PluginManager(context,store);
+    String id="mcp_chromium_test_12345678";
+    File file=store.safe(store.plugins,id+".json");
+    try {
+      org.json.JSONObject tool=new org.json.JSONObject()
+        .put("name","list_records")
+        .put("description","List records from the test server")
+        .put("inputSchema",new org.json.JSONObject().put("type","object")
+          .put("properties",new org.json.JSONObject()))
+        .put("annotations",new org.json.JSONObject().put("readOnlyHint",true));
+      org.json.JSONObject manifest=new org.json.JSONObject().put("kind","mcp")
+        .put("id",id).put("name","Chromium test MCP").put("enabled",true)
+        .put("tools",new org.json.JSONArray().put(tool))
+        .put("permissions",new org.json.JSONObject());
+      Store.write(file,manifest.toString(),false);
+      org.json.JSONArray definitions=new org.json.JSONArray();
+      manager.addToolDefinitions(definitions);
+      String functionName=null;
+      for(int i=0;i<definitions.length();i++){
+        org.json.JSONObject fn=definitions.getJSONObject(i).getJSONObject("function");
+        if(fn.optString("name").startsWith("mcp_"+id+"_"))functionName=fn.optString("name");
+      }
+      assertNotNull("Cached MCP tool should be exposed to Groq.",functionName);
+      assertTrue("Generated model tool names must fit the API limit.",functionName.length()<=64);
+      assertEquals("read",manager.permissionForTool(functionName));
+      manager.setToolPermission(id,"list_records","deny");
+      assertEquals("deny",manager.permissionForTool(functionName));
+      manager.setToolPermission(id,"list_records","allow");
+      assertEquals("allow",manager.permissionForTool(functionName));
+      manager.setToolPermission(id,"list_records","read");
+      assertEquals("read",manager.permissionForTool(functionName));
+    } finally {
+      file.delete();
+    }
+  }
+
+  @Test public void mcpCatalogueRejectsTooShortQueriesBeforeNetworkAccess() throws Exception {
+    try {
+      McpClient.discover("ab");
+      fail("MCP catalogue queries shorter than three characters must be rejected.");
+    } catch(Exception expected) {
+      assertTrue(expected.getMessage().contains("three characters"));
     }
   }
 }
