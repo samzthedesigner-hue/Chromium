@@ -30,7 +30,7 @@ public final class ActivityLog {
   public synchronized JSONArray recent(int limit)throws Exception{
     int cap=Math.max(1,Math.min(300,limit));
     JSONArray result=new JSONArray();
-    String raw=Store.read(log);
+    File previous=store.safe(store.activity,"activity.previous.jsonl");String raw=(previous.exists()?Store.read(previous)+"\n":"")+Store.read(log);
     String[] lines=raw.split("\\r?\\n");
     for(int i=lines.length-1;i>=0&&result.length()<cap;i--){
       if(lines[i].trim().isEmpty())continue;
