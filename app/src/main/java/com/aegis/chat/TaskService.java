@@ -31,7 +31,7 @@ public class TaskService extends Service {
     startForeground(41,notification(running?"Background research is running":"Preparing queued work"));
     if(intent!=null&&"CANCEL_TASK".equals(intent.getAction())) {
       String id=intent.getStringExtra("task_id");
-      if(activeAgent!=null&&id!=null&&id.equals(activeTaskId)) { cancelledTaskId=id;activeAgent.cancel(); }
+      if(id!=null&&id.equals(activeTaskId)) { cancelledTaskId=id;if(activeAgent!=null)activeAgent.cancel(); }
       else if(id!=null) { try{Store store=new Store(this);store.safe(store.tasks,id+".json").delete();new TaskScheduler(this).cancel(id);}catch(Exception ignored){} }
       if(!running) { stopForeground(true);stopSelf(); }
       return START_NOT_STICKY;
@@ -91,11 +91,12 @@ public class TaskService extends Service {
         if(task==null) break;
 
         String id=task.getString("id");
+        activeTaskId=id;
         queue.update(id,"running","Executing");
         notifyProgress("Working: "+task.optString("title"));
         try {
           Agent agent=new Agent();
-          activeAgent=agent;activeTaskId=id;
+          activeAgent=agent;if(id.equals(cancelledTaskId))agent.cancel();
           JSONArray history=new JSONArray().put(new JSONObject().put("role","user").put("content",task.optString("prompt")));
           JSONArray resume=task.optJSONArray("messages");
           Tools tools=new Tools(store,what->false,true);
