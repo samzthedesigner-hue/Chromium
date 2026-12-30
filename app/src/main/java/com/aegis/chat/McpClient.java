@@ -136,7 +136,7 @@ public final class McpClient {
       try{
         JSONObject params=new JSONObject().put("protocolVersion",candidate)
           .put("capabilities",new JSONObject())
-          .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
+          .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.9.0"));
         JSONObject result=request(manifest,credentials,new Session("",""),"initialize",params,true);
         String version=result.optString("protocolVersion",candidate);
         if(!isLegacyProtocol(version))throw new Exception("Unsupported MCP protocol version: "+version);
@@ -174,7 +174,7 @@ public final class McpClient {
   private static JSONObject metadata(String protocol)throws Exception{
     return new JSONObject().put("io.modelcontextprotocol/protocolVersion",protocol)
       .put("io.modelcontextprotocol/clientCapabilities",new JSONObject())
-      .put("io.modelcontextprotocol/clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
+      .put("io.modelcontextprotocol/clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.9.0"));
   }
 
 
@@ -298,7 +298,7 @@ public final class McpClient {
       connection.setDoOutput(true);
       connection.setRequestProperty("Content-Type","application/json");
       connection.setRequestProperty("Accept","application/json, text/event-stream");
-      connection.setRequestProperty("User-Agent","Chromium-Android/3.8.0");
+      connection.setRequestProperty("User-Agent","Chromium-Android/3.9.0");
       if(CURRENT_PROTOCOL.equals(session.protocol)){
         connection.setRequestProperty("Mcp-Method",method);
         if(params!=null){
@@ -381,7 +381,7 @@ public final class McpClient {
     HttpURLConnection connection=(HttpURLConnection)new URL(address).openConnection();
     try{
       connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(12000);connection.setReadTimeout(25000);
-      connection.setRequestProperty("Accept","application/json");connection.setRequestProperty("User-Agent","Chromium-Android/3.8.0");
+      connection.setRequestProperty("Accept","application/json");connection.setRequestProperty("User-Agent","Chromium-Android/3.9.0");
       int code=connection.getResponseCode();if(code>=300&&code<400)throw new Exception("Registry redirects are blocked.");
       if(code>=400)throw new Exception("MCP registry HTTP "+code+": "+read(connection.getErrorStream(),300000));
       return new JSONObject(read(connection.getInputStream(),1000000));
