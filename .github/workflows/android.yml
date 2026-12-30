@@ -107,6 +107,15 @@ jobs:
           disable-animations: true
           script: gradle --no-daemon connectedDebugAndroidTest
 
+      - name: Run Android 16 emulator smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: gradle --no-daemon connectedDebugAndroidTest
+
       - name: Build debug and release APKs
         run: gradle --no-daemon assembleDebug assembleRelease
 
