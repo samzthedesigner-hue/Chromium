@@ -166,19 +166,19 @@ public class MainActivity extends Activity {
   String id=adapter.optString("id"),bound=adapter.optString("credentialKey","");
   boolean enabled=adapter.optBoolean("enabled",true),mcp="mcp".equals(adapter.optString("kind"));
   StringBuilder details=new StringBuilder(enabled?"Enabled":"Disabled");
-  details.append(bound.isEmpty()?"\\nNo legacy Vault credential bound":"\\nLegacy Vault credential: "+bound);
-  details.append("\\nConnection: ").append(adapter.optString("connectionState","installed"));
+  details.append(bound.isEmpty()?"\nNo legacy Vault credential bound":"\nLegacy Vault credential: "+bound);
+  details.append("\nConnection: ").append(adapter.optString("connectionState","installed"));
   if(mcp){
     String endpoint=adapter.optString("url","");
-    try{details.append("\\nRemote endpoint: ").append(new java.net.URL(endpoint).getHost());}catch(Exception ignored){}
+    try{details.append("\nRemote endpoint: ").append(new java.net.URL(endpoint).getHost());}catch(Exception ignored){}
     JSONArray headers=adapter.optJSONArray("remoteHeaders");
-    if(headers!=null&&headers.length()>0){details.append("\\nAuthentication headers:");for(int i=0;i<headers.length();i++){JSONObject h=headers.optJSONObject(i);if(h!=null)details.append("\\n• ").append(h.optString("name",""));}}
+    if(headers!=null&&headers.length()>0){details.append("\nAuthentication headers:");for(int i=0;i<headers.length();i++){JSONObject h=headers.optJSONObject(i);if(h!=null)details.append("\n• ").append(h.optString("name",""));}}
     JSONObject bindings=adapter.optJSONObject("credentialBindings");
-    if(bindings!=null){java.util.Iterator<String> it=bindings.keys();while(it.hasNext()){String header=it.next();details.append("\\nBound ").append(header).append(": ").append(bindings.optString(header));}}
+    if(bindings!=null){java.util.Iterator<String> it=bindings.keys();while(it.hasNext()){String header=it.next();details.append("\nBound ").append(header).append(": ").append(bindings.optString(header));}}
   }
   JSONArray actions=mcp?adapter.optJSONArray("tools"):adapter.optJSONArray("actions");
-  if(actions!=null){details.append("\\n\\nAvailable ").append(mcp?"MCP tools":"actions").append(":");for(int i=0;i<actions.length();i++){JSONObject action=actions.optJSONObject(i);if(action!=null){details.append("\\n• ").append(action.optString("name"));if(!mcp){details.append(" [").append(action.optString("method","GET")).append("]");try{details.append(" → ").append(new java.net.URL(action.optString("url")).getHost());}catch(Exception ignored){}}details.append(" — ").append(action.optString("description",""));}}}
-  if(adapter.has("discoveryError"))details.append("\\n\\nDiscovery: ").append(adapter.optString("discoveryError"));
+  if(actions!=null){details.append("\n\nAvailable ").append(mcp?"MCP tools":"actions").append(":");for(int i=0;i<actions.length();i++){JSONObject action=actions.optJSONObject(i);if(action!=null){details.append("\n• ").append(action.optString("name"));if(!mcp){details.append(" [").append(action.optString("method","GET")).append("]");try{details.append(" → ").append(new java.net.URL(action.optString("url")).getHost());}catch(Exception ignored){}}details.append(" — ").append(action.optString("description",""));}}}
+  if(adapter.has("discoveryError"))details.append("\n\nDiscovery: ").append(adapter.optString("discoveryError"));
   java.util.ArrayList<String> choices=new java.util.ArrayList<>();
   choices.add("Bind / change Vault credential");
   choices.add(enabled?"Disable plugin":"Enable plugin");
