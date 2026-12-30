@@ -1,18 +1,225 @@
 package com.aegis.chat;
-import android.content.Context;import org.json.*;import java.io.*;import java.net.*;import java.util.*;
+
+import android.content.Context;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.Locale;
+
 /**
- * Installable adapter catalogue. Adapters are declarative HTTPS manifests, never executable APK/dex.
- * Credentials are supplied at invocation from the app's existing Vault/preferences, not stored in manifests.
+ * Generic declarative HTTPS adapters. Manifests never execute code and cannot choose Vault secrets.
+ * A user explicitly binds one Vault credential to an installed adapter.
  */
-public class PluginManager{
- private final Store s; private final Context context; public PluginManager(Context c,Store s){this.context=c.getApplicationContext();this.s=s;}
- public void addToolDefinitions(JSONArray defs)throws Exception{JSONArray all=installed();for(int i=0;i<all.length();i++){JSONObject m=all.getJSONObject(i);if(!m.optBoolean("enabled",true))continue;JSONArray actions=m.optJSONArray("actions");if(actions==null)continue;String id=m.optString("id");for(int j=0;j<actions.length();j++){JSONObject a=actions.getJSONObject(j);String action=a.optString("name");if(action.isEmpty())continue;JSONObject schema=a.optJSONObject("parameters");if(schema==null)schema=new JSONObject().put("type","object").put("properties",new JSONObject());String fn="adapter_"+id+"_"+action.replaceAll("[^A-Za-z0-9_-]","_");if(fn.length()>64)continue;defs.put(new JSONObject().put("type","function").put("function",new JSONObject().put("name",fn).put("description",a.optString("description","Installed adapter action")).put("parameters",schema)));}}}
- public String invokeTool(String toolName,JSONObject args)throws Exception{return invokeTool(toolName,args,false);} public String invokeTool(String toolName,JSONObject args,boolean readOnly)throws Exception{String raw=toolName.substring("adapter_".length());JSONArray all=installed();for(int i=0;i<all.length();i++){JSONObject m=all.getJSONObject(i);String id=m.optString("id");if(!raw.startsWith(id+"_"))continue;String action=raw.substring(id.length()+1);if(readOnly){JSONArray actions=m.optJSONArray("actions");if(actions!=null)for(int j=0;j<actions.length();j++){JSONObject a=actions.getJSONObject(j);if(a.optString("name").replaceAll("[^A-Za-z0-9_-]","_").equals(action)&&!"GET".equalsIgnoreCase(a.optString("method","GET")))throw new Exception("Background research may only call read-only GET adapter actions.");}}String key=m.optString("credentialKey","");String token=key.isEmpty()?"":new VaultStore(context).get(key);return invoke(id,action,args,token);}throw new Exception("Installed adapter action not found");}
- public JSONArray installed()throws Exception{JSONArray a=new JSONArray();File[] fs=s.plugins.listFiles();if(fs!=null)for(File f:fs)if(f.isFile()&&f.getName().endsWith(".json"))try{a.put(new JSONObject(Store.read(f)));}catch(Exception ignored){}return a;}
- public JSONObject install(String manifestUrl)throws Exception{JSONObject m=fetchJson(manifestUrl);String id=m.optString("id","").replaceAll("[^A-Za-z0-9_-]","");if(id.isEmpty())throw new Exception("Manifest must include an id");if(!"https".equals(new URL(manifestUrl).getProtocol()))throw new Exception("HTTPS required");JSONArray acts=m.optJSONArray("actions");if(acts==null||acts.length()>30)throw new Exception("Manifest requires 1–30 actions");for(int i=0;i<acts.length();i++){URL endpoint=new URL(acts.getJSONObject(i).optString("url"));if(!"https".equals(endpoint.getProtocol()))throw new Exception("All adapter actions must use HTTPS");}m.put("id",id).put("installedFrom",manifestUrl).put("installedAt",System.currentTimeMillis()).put("enabled",true);Store.write(s.safe(s.plugins,id+".json"),m.toString(),false);return m;}
- public boolean remove(String id)throws Exception{File f=s.safe(s.plugins,id+".json");return !f.exists()||f.delete();}
- public String search(String q)throws Exception{return NativeResearch.search(q+" installable plugin adapter MCP manifest");}
- public String invoke(String id,String action,JSONObject args,String credential)throws Exception{JSONObject m=new JSONObject(Store.read(s.safe(s.plugins,id+".json")));if(!m.optBoolean("enabled",true))throw new Exception("Adapter disabled");JSONArray actions=m.optJSONArray("actions");JSONObject a=null;if(actions!=null)for(int i=0;i<actions.length();i++)if(actions.getJSONObject(i).optString("name").replaceAll("[^A-Za-z0-9_-]","_").equals(action))a=actions.getJSONObject(i);if(a==null)throw new Exception("Unknown adapter action");String endpoint=a.optString("url");String method=a.optString("method","GET").toUpperCase(Locale.US);if("GET".equals(method)&&args!=null&&args.length()>0){StringBuilder query=new StringBuilder();java.util.Iterator<String> it=args.keys();while(it.hasNext()){String k=it.next();if(query.length()>0)query.append("&");query.append(URLEncoder.encode(k,"UTF-8")).append("=").append(URLEncoder.encode(String.valueOf(args.opt(k)),"UTF-8"));}endpoint+=(endpoint.contains("?")?"&":"?")+query;}URL u=new URL(endpoint);if(!"https".equals(u.getProtocol()))throw new Exception("Only HTTPS adapter endpoints are allowed");if(isPrivateHost(u.getHost()))throw new Exception("Private or local adapter hosts are blocked");HttpURLConnection c=(HttpURLConnection)u.openConnection();try{c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(25000);c.setRequestMethod(method);c.setRequestProperty("Accept","application/json");if(credential!=null&&!credential.isEmpty())c.setRequestProperty(a.optString("authHeader","Authorization"),a.optString("authPrefix","Bearer")+" "+credential);if(c.getRequestMethod().equals("POST")||c.getRequestMethod().equals("PUT")){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(args.toString().getBytes("UTF-8"));}}int code=c.getResponseCode();String body=Store.readStream(code<400?c.getInputStream():c.getErrorStream(),300000);if(code>=400)throw new Exception("Adapter HTTP "+code+": "+body);return body;}finally{c.disconnect();}}
- private boolean isPrivateHost(String host)throws Exception{if("localhost".equalsIgnoreCase(host)||host.endsWith(".local"))return true;for(InetAddress a:InetAddress.getAllByName(host))if(a.isAnyLocalAddress()||a.isLoopbackAddress()||a.isLinkLocalAddress()||a.isSiteLocalAddress())return true;return false;}
- private JSONObject fetchJson(String u)throws Exception{URL url=new URL(u);if(!"https".equals(url.getProtocol()))throw new Exception("HTTPS required");if(isPrivateHost(url.getHost()))throw new Exception("Private or local hosts are blocked");HttpURLConnection c=(HttpURLConnection)url.openConnection();try{c.setInstanceFollowRedirects(false);c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Chromium-Android");int code=c.getResponseCode();if(code>=400)throw new Exception("HTTP "+code);return new JSONObject(Store.readStream(c.getInputStream(),500000));}finally{c.disconnect();}}
+public class PluginManager {
+  private final Store store;
+  private final Context context;
+
+  public PluginManager(Context context,Store store) {
+    this.context=context.getApplicationContext();
+    this.store=store;
+  }
+
+  public void addToolDefinitions(JSONArray definitions)throws Exception {
+    JSONArray adapters=installed();
+    for(int i=0;i<adapters.length();i++) {
+      JSONObject manifest=adapters.getJSONObject(i);
+      if(!manifest.optBoolean("enabled",true))continue;
+      JSONArray actions=manifest.optJSONArray("actions");
+      if(actions==null)continue;
+      String id=manifest.optString("id");
+      for(int j=0;j<actions.length();j++) {
+        JSONObject action=actions.getJSONObject(j);
+        String name=action.optString("name");
+        if(!name.matches("[A-Za-z0-9_-]{1,32}"))continue;
+        String tool="adapter_"+id+"_"+name;
+        if(tool.length()>64)continue;
+        JSONObject schema=action.optJSONObject("parameters");
+        if(schema==null)schema=new JSONObject().put("type","object").put("properties",new JSONObject());
+        definitions.put(new JSONObject().put("type","function").put("function",
+          new JSONObject().put("name",tool)
+            .put("description",action.optString("description","Installed adapter action"))
+            .put("parameters",schema)));
+      }
+    }
+  }
+
+  public JSONArray installed()throws Exception {
+    JSONArray result=new JSONArray();
+    File[] files=store.plugins.listFiles();
+    if(files!=null)for(File file:files)if(file.isFile()&&file.getName().endsWith(".json")) {
+      try{result.put(new JSONObject(Store.read(file)));}catch(Exception ignored){}
+    }
+    return result;
+  }
+
+  public JSONObject install(String manifestUrl)throws Exception {
+    URL source=new URL(manifestUrl);
+    if(!"https".equalsIgnoreCase(source.getProtocol()))throw new Exception("Adapter manifest must use HTTPS.");
+    if(isPrivateHost(source.getHost()))throw new Exception("Private or local manifest hosts are blocked.");
+    JSONObject manifest=fetchJson(manifestUrl);
+    String id=manifest.optString("id","").replaceAll("[^A-Za-z0-9_-]","");
+    if(id.isEmpty()||id.length()>48)throw new Exception("Manifest id must contain 1–48 letters, numbers, underscores or hyphens.");
+    JSONArray actions=manifest.optJSONArray("actions");
+    if(actions==null||actions.length()<1||actions.length()>30)throw new Exception("Manifest requires 1–30 actions.");
+    for(int i=0;i<actions.length();i++) {
+      JSONObject action=actions.getJSONObject(i);
+      String name=action.optString("name");
+      if(!name.matches("[A-Za-z0-9_-]{1,32}"))throw new Exception("Action names must contain 1–32 letters, numbers, underscores or hyphens.");
+      URL endpoint=new URL(action.optString("url"));
+      if(!"https".equalsIgnoreCase(endpoint.getProtocol()))throw new Exception("All adapter actions must use HTTPS.");
+      String method=action.optString("method","GET").toUpperCase(Locale.US);
+      if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))
+        throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
+      String header=action.optString("authHeader","Authorization");
+      if(!header.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid adapter authentication header name.");
+    }
+    // A remote manifest must never select which private Vault entry Chromium reads.
+    manifest.put("id",id).put("credentialKey","").put("installedFrom",manifestUrl)
+      .put("installedAt",System.currentTimeMillis()).put("enabled",true);
+    manifest.remove("apiKey");manifest.remove("token");manifest.remove("password");manifest.remove("secret");
+    Store.write(store.safe(store.plugins,id+".json"),manifest.toString(),false);
+    return manifest;
+  }
+
+  public void bindCredential(String id,String credentialName)throws Exception {
+    if(id==null||!id.matches("[A-Za-z0-9_-]{1,48}"))throw new Exception("Invalid adapter id.");
+    if(credentialName==null||!credentialName.matches("[A-Za-z0-9._-]{1,64}"))throw new Exception("Invalid Vault credential name.");
+    String secret=new VaultStore(context).get(credentialName);
+    if(secret==null||secret.isEmpty())throw new Exception("That Vault entry is empty or unavailable.");
+    File file=store.safe(store.plugins,id+".json");
+    if(!file.exists())throw new Exception("Installed adapter not found.");
+    JSONObject manifest=new JSONObject(Store.read(file)).put("credentialKey",credentialName);
+    Store.write(file,manifest.toString(),false);
+  }
+
+  public boolean remove(String id)throws Exception {
+    File file=store.safe(store.plugins,id+".json");
+    return !file.exists()||file.delete();
+  }
+
+  public String search(String query)throws Exception {
+    return NativeResearch.search(query+" installable plugin adapter MCP manifest");
+  }
+
+  public boolean isReadOnlyAction(String toolName)throws Exception {
+    String raw=toolName.substring("adapter_".length());
+    JSONArray adapters=installed();
+    for(int i=0;i<adapters.length();i++) {
+      JSONObject manifest=adapters.getJSONObject(i);
+      String id=manifest.optString("id");
+      if(!raw.startsWith(id+"_"))continue;
+      String actionName=raw.substring(id.length()+1);
+      JSONArray actions=manifest.optJSONArray("actions");
+      if(actions!=null)for(int j=0;j<actions.length();j++) {
+        JSONObject action=actions.getJSONObject(j);
+        if(action.optString("name").equals(actionName))
+          return "GET".equalsIgnoreCase(action.optString("method","GET"));
+      }
+    }
+    throw new Exception("Installed adapter action not found.");
+  }
+
+  public String invokeTool(String toolName,JSONObject args)throws Exception {
+    return invokeTool(toolName,args,false);
+  }
+
+  public String invokeTool(String toolName,JSONObject args,boolean background)throws Exception {
+    String raw=toolName.substring("adapter_".length());
+    JSONArray adapters=installed();
+    for(int i=0;i<adapters.length();i++) {
+      JSONObject manifest=adapters.getJSONObject(i);
+      String id=manifest.optString("id");
+      if(!raw.startsWith(id+"_"))continue;
+      String actionName=raw.substring(id.length()+1);
+      JSONArray actions=manifest.optJSONArray("actions");
+      JSONObject action=null;
+      if(actions!=null)for(int j=0;j<actions.length();j++)
+        if(actions.getJSONObject(j).optString("name").equals(actionName))action=actions.getJSONObject(j);
+      if(action==null)continue;
+      String method=action.optString("method","GET").toUpperCase(Locale.US);
+      if(background&&!"GET".equals(method))
+        throw new Exception("Background research may only call read-only GET adapter actions.");
+      String key=manifest.optString("credentialKey","");
+      String token=key.isEmpty()?"":new VaultStore(context).get(key);
+      return invoke(id,action,args,token);
+    }
+    throw new Exception("Installed adapter action not found.");
+  }
+
+  public String invoke(String id,JSONObject action,JSONObject args,String credential)throws Exception {
+    JSONObject manifest=new JSONObject(Store.read(store.safe(store.plugins,id+".json")));
+    if(!manifest.optBoolean("enabled",true))throw new Exception("Adapter disabled.");
+    String endpoint=action.optString("url");
+    String method=action.optString("method","GET").toUpperCase(Locale.US);
+    if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))
+      throw new Exception("Unsupported adapter HTTP method.");
+    if("GET".equals(method)&&args!=null&&args.length()>0) {
+      StringBuilder query=new StringBuilder();
+      java.util.Iterator<String> iterator=args.keys();
+      while(iterator.hasNext()) {
+        String key=iterator.next();
+        if(query.length()>0)query.append("&");
+        query.append(URLEncoder.encode(key,"UTF-8")).append("=")
+          .append(URLEncoder.encode(String.valueOf(args.opt(key)),"UTF-8"));
+      }
+      endpoint+=(endpoint.contains("?")?"&":"?")+query;
+    }
+    URL url=new URL(endpoint);
+    if(!"https".equalsIgnoreCase(url.getProtocol()))throw new Exception("Only HTTPS adapter endpoints are allowed.");
+    if(isPrivateHost(url.getHost()))throw new Exception("Private or local adapter hosts are blocked.");
+    HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+    try {
+      connection.setInstanceFollowRedirects(false);
+      connection.setConnectTimeout(12000);
+      connection.setReadTimeout(25000);
+      connection.setRequestMethod(method);
+      connection.setRequestProperty("Accept","application/json");
+      if(credential!=null&&!credential.isEmpty()) {
+        String header=action.optString("authHeader","Authorization");
+        if(!header.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid adapter authentication header.");
+        connection.setRequestProperty(header,action.optString("authPrefix","Bearer")+" "+credential);
+      }
+      if("POST".equals(method)||"PUT".equals(method)||"DELETE".equals(method)) {
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type","application/json");
+        try(OutputStream output=connection.getOutputStream()) {
+          output.write((args==null?"{}":args.toString()).getBytes("UTF-8"));
+        }
+      }
+      int code=connection.getResponseCode();
+      String body=Store.readStream(code<400?connection.getInputStream():connection.getErrorStream(),300000);
+      if(code>=400)throw new Exception("Adapter HTTP "+code+": "+body);
+      return body;
+    } finally {connection.disconnect();}
+  }
+
+  private boolean isPrivateHost(String host)throws Exception {
+    if("localhost".equalsIgnoreCase(host)||host.endsWith(".local"))return true;
+    for(InetAddress address:InetAddress.getAllByName(host))
+      if(address.isAnyLocalAddress()||address.isLoopbackAddress()||address.isLinkLocalAddress()||address.isSiteLocalAddress())
+        return true;
+    return false;
+  }
+
+  private JSONObject fetchJson(String address)throws Exception {
+    URL url=new URL(address);
+    if(!"https".equalsIgnoreCase(url.getProtocol()))throw new Exception("HTTPS required.");
+    if(isPrivateHost(url.getHost()))throw new Exception("Private or local hosts are blocked.");
+    HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+    try {
+      connection.setInstanceFollowRedirects(false);
+      connection.setConnectTimeout(12000);
+      connection.setReadTimeout(20000);
+      connection.setRequestProperty("User-Agent","Chromium-Android");
+      int code=connection.getResponseCode();
+      if(code>=300&&code<400)throw new Exception("Adapter manifest redirects are blocked.");
+      if(code>=400)throw new Exception("HTTP "+code);
+      return new JSONObject(Store.readStream(connection.getInputStream(),500000));
+    } finally {connection.disconnect();}
+  }
 }
