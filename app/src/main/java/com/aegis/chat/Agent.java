@@ -112,6 +112,7 @@ public class Agent {
         JSONObject fn=call.getJSONObject("function");
         listener.status("Using native tool: "+fn.optString("name"));
         String result=tools.run(fn.getString("name"),fn.optString("arguments"));
+        if(result.length()>10000)result=result.substring(0,10000)+"\n[tool output truncated to keep task context bounded]";
         response.put("content",result);
         if(checkpoint!=null) checkpoint.save(new JSONArray(msgs.toString()));
       }
