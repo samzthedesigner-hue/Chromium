@@ -58,10 +58,10 @@ public class MainActivity extends Activity {
    .setPositiveButton("Search catalogue",(d,w)->{String query=q.getText().toString();new Thread(()->{
     try{
      JSONArray results=new PluginManager(this,store).searchResults(query);
-     if(results.length()==0){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("No MCP server results").setMessage("No matching results were found. Try a more specific service or API name.").setPositiveButton("Close",null).show());return;}
+     if(results.length()==0){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("No plugin results").setMessage("No matching results were found. Try a more specific service or API name.").setPositiveButton("Close",null).show());return;}
      String[] rows=new String[results.length()];
      for(int i=0;i<results.length();i++){JSONObject item=results.getJSONObject(i);rows[i]=(item.optString("kind","rest").equals("mcp")?"MCP · ":"REST adapter · ")+item.optString("title")+"\n"+item.optString("url");}
-     runOnUiThread(()->new AlertDialog.Builder(this).setTitle("MCP catalogue · select to install").setItems(rows,(x,index)->{
+     runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Plugin catalogue · select to install").setItems(rows,(x,index)->{
       JSONObject item=results.optJSONObject(index);if(item==null)return;
       String url=item.optString("url"),title=item.optString("title"),description=item.optString("description","");
       new AlertDialog.Builder(this).setTitle(title).setMessage(item.optString("description","")+"\n\n"+("mcp".equals(item.optString("kind"))?"Remote MCP endpoint: "+url+"\nChromium connects using Streamable HTTP and does not download server code.":"REST adapter manifest: "+url+"\nOnly install a trusted JSON manifest; adapter definitions cannot execute downloaded code."))
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
     try{
      JSONArray a=new PluginManager(this,store).installed();String[] names=new String[a.length()];
      for(int i=0;i<a.length();i++){JSONObject item=a.getJSONObject(i);names[i]=(item.optBoolean("enabled",true)?"● ":"○ ")+item.optString("name",item.optString("id"));}
-     new AlertDialog.Builder(this).setTitle("Installed adapters").setItems(names,(x,y)->showAdapterOptions(a.optJSONObject(y))).setPositiveButton("Close",null).show();
+     new AlertDialog.Builder(this).setTitle("Installed plugins & adapters").setItems(names,(x,y)->showAdapterOptions(a.optJSONObject(y))).setPositiveButton("Close",null).show();
     }catch(Exception e){status.setText(e.getMessage());}
    }).show();
  }
