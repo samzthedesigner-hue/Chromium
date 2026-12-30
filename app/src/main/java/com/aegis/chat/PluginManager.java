@@ -285,10 +285,19 @@ public class PluginManager {
       JSONObject latest=null;
       for(int i=0;i<results.length();i++){JSONObject item=results.optJSONObject(i);if(item!=null&&current.optString("registryName").equals(item.optString("registry_name"))){latest=item;break;}}
       if(latest==null)throw new Exception("No active remote version was found in the official MCP Registry.");
+      String oldHost=new URL(current.optString("url")).getHost(),newHost=new URL(latest.optString("url")).getHost();
+      JSONArray newHeaders=latest.optJSONArray("headers");if(newHeaders==null)newHeaders=new JSONArray();
+      JSONObject previousBindings=current.optJSONObject("credentialBindings"),safeBindings=new JSONObject();
+      if(oldHost.equalsIgnoreCase(newHost)&&previousBindings!=null){
+        for(int h=0;h<newHeaders.length();h++){JSONObject header=newHeaders.optJSONObject(h);if(header==null)continue;String headerName=header.optString("name");if(previousBindings.has(headerName))safeBindings.put(headerName,previousBindings.optString(headerName));}
+      }
+      String authHeader=newHeaders.length()>0?newHeaders.optJSONObject(0).optString("name","Authorization"):"Authorization";
+      String authPrefix="Authorization".equalsIgnoreCase(authHeader)?"Bearer":"";
       current.put("url",latest.optString("url")).put("version",latest.optString("version"))
         .put("name",latest.optString("title",current.optString("name")))
         .put("description",latest.optString("description",current.optString("description")))
-        .put("remoteHeaders",latest.optJSONArray("headers")==null?new JSONArray():latest.optJSONArray("headers"))
+        .put("remoteHeaders",newHeaders).put("credentialBindings",safeBindings)
+        .put("credentialKey","").put("authHeader",authHeader).put("authPrefix",authPrefix)
         .put("supportedProtocolVersions",latest.optJSONArray("supported_protocol_versions")==null?new JSONArray():latest.optJSONArray("supported_protocol_versions"))
         .put("registryUrl",latest.optString("registry_url")).put("updatedAt",System.currentTimeMillis());
       Store.write(file,current.toString(),false);
