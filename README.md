@@ -20,3 +20,16 @@ Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub 
 - **Image research**: Wikimedia Commons results include source/license/creator metadata; saved images receive a separate attribution record in the Library.
 
 The app requests access to files through Android's Storage Access Framework. API keys are configured in app Settings and are never stored in GitHub Actions.
+
+
+## Media and document processing
+
+- Android's on-device SpeechRecognizer handles imported audio transcription and microphone dictation; no Whisper model or cloud transcription provider is used.
+- Video analysis samples visual frames and passes its embedded audio track directly to Android's MediaExtractor/MediaCodec decoder and on-device recognizer.
+- The offline British male speech voice is generated locally with sherpa-onnx and the Southern English Male Piper model. Long responses are split into sentence-sized batches and assembled into a single WAV playback file. Android Text-to-Speech remains the fallback.
+- The build downloads and pins the voice model by SHA-256, then packages the model, tokens and phonemizer data. The Piper phonemizer is GPL-3.0; its full licence notice is bundled with the voice assets. Review corresponding-source obligations before redistributing a combined APK.
+- Library indexing supports text/Markdown/CSV/JSON/XML/HTML, DOCX, XLSX, PPTX, ODT, ODS and EPUB. Scanned and image-based PDFs use on-device OCR when requested.
+
+## Build and release
+
+GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. It runs Python sandbox tests, Android unit tests and lint, builds debug and release APKs, enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
