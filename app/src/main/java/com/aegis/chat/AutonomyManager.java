@@ -18,15 +18,20 @@ public final class AutonomyManager {
 
   public String permission(String tool,String taskId,String project){
     if(tool==null)return "confirm";
-    if(tool.startsWith("mcp_")||tool.startsWith("adapter_"))return MANUAL.equals(mode())?"confirm":"inherit";
+    String currentMode=mode();
+    if(MANUAL.equals(currentMode)){
+      if("deny".equals(get(nested("task_permissions",taskId),tool))
+          ||"deny".equals(get(nested("project_permissions",project),tool))
+          ||"deny".equals(getObject("tool_permissions",tool)))return "deny";
+      return "confirm";
+    }
+    if(tool.startsWith("mcp_")||tool.startsWith("adapter_"))return "inherit";
     String scoped=get(nested("task_permissions",taskId),tool);
     if(scoped!=null)return scoped;
     scoped=get(nested("project_permissions",project),tool);
     if(scoped!=null)return scoped;
     scoped=getObject("tool_permissions",tool);
     if(scoped!=null)return scoped;
-    String currentMode=mode();
-    if(MANUAL.equals(currentMode))return "confirm";
     if(isReadOnlyTool(tool))return "read";
     if("write_file".equals(tool))return "allow";
     if((AUTONOMOUS.equals(currentMode)||SCHEDULED.equals(currentMode))
