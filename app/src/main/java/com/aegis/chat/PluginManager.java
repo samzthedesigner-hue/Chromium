@@ -74,7 +74,7 @@ public class PluginManager {
     for(int i=0;i<actions.length();i++) {
       JSONObject action=actions.getJSONObject(i);
       String name=action.optString("name");
-      if(!name.matches("[A-Za-z0-9_-]{1,32}")||!actionNames.add(name))throw new Exception("Action names must be unique and contain 1–32 letters, numbers, underscores or hyphens.");
+      if(!name.matches("[A-Za-z0-9_-]{1,32}")||!actionNames.add(name))throw new Exception("Action names must be unique and contain 1–32 letters, numbers, underscores or hyphens.");if(id.length()+name.length()+9>64)throw new Exception("Adapter ID and action name are too long for a model tool name.");
       if(action.optString("description","").length()>500)throw new Exception("Adapter action descriptions are limited to 500 characters.");
       URL endpoint=new URL(action.optString("url"));
       if(!"https".equalsIgnoreCase(endpoint.getProtocol())||endpoint.getUserInfo()!=null)throw new Exception("All adapter actions must use HTTPS without embedded user information.");
@@ -88,7 +88,10 @@ public class PluginManager {
       JSONObject schema=action.optJSONObject("parameters");
       if(schema!=null&&(!"object".equals(schema.optString("type","object"))||schema.optJSONObject("properties")==null))
         throw new Exception("Adapter action parameters must be a JSON object schema with a properties object.");
-      if(schema!=null&&schema.optJSONObject("properties").length()>50)throw new Exception("An adapter action may define at most 50 parameters.");
+      JSONObject properties=schema==null?new JSONObject():schema.optJSONObject("properties");
+      if(properties.length()>50)throw new Exception("An adapter action may define at most 50 parameters.");
+      java.util.regex.Matcher placeholders=java.util.regex.Pattern.compile("\\{([A-Za-z0-9_-]+)\\}").matcher(endpoint.toString());
+      while(placeholders.find())if(!properties.has(placeholders.group(1)))throw new Exception("URL path parameter "+placeholders.group(1)+" must be declared in the action parameters schema.");
     }
     // A remote manifest must never select which private Vault entry Chromium reads.
     manifest.put("id",id).put("name",displayName).put("credentialKey","").put("installedFrom",manifestUrl)
