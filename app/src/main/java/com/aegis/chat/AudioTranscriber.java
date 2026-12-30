@@ -74,9 +74,9 @@ public final class AudioTranscriber {
           catch (Exception e) { failure.compareAndSet(null, e); try { writeEnd.close(); } catch (Exception ignored) {} }
         }, "Chromium-Audio-Decode");
         feeder.start();
-        if (!finished.await(4, TimeUnit.MINUTES)) {
+        if (!finished.await(15, TimeUnit.MINUTES)) {
           main.post(() -> { SpeechRecognizer sr = recognizerRef.get(); if (sr != null) sr.cancel(); });
-          throw new Exception("Audio transcription timed out after four minutes.");
+          throw new Exception("Audio transcription timed out after fifteen minutes.");
         }
         feeder.join(10000);
       }
