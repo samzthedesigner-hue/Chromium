@@ -32,7 +32,7 @@ public class LibraryStore{
   String target=folder==null?"":folder.trim();
   if(!target.isEmpty()){boolean exists=false;JSONArray values=folders();for(int i=0;i<values.length();i++)if(target.equals(values.getString(i)))exists=true;if(!exists)throw new Exception("Library folder does not exist.");}
   File meta=store.safe(store.indexes,fileName+".json");if(!meta.exists())throw new Exception("Library metadata not found.");
-  JSONObject value=new JSONObject(Store.read(meta)).put("folder",target).put("modified",System.currentTimeMillis());Store.write(meta,value.toString(),false);return true;
+  JSONObject value=new JSONObject(Store.read(meta)).put("folder",target).put("modified",System.currentTimeMillis());Store.write(meta,value.toString(),false);if(!fileName.endsWith(".attribution.txt")){String sideName=fileName+".attribution.txt";if(store.safe(store.library,sideName).exists())moveToFolder(sideName,target);}return true;
  }
  public synchronized File[] listInFolder(String folder)throws Exception{
   String wanted=folder==null?"":folder;java.util.ArrayList<File> result=new java.util.ArrayList<>();
