@@ -11,7 +11,7 @@ Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub 
 - **Library**: separate reusable private file store with metadata/hash index, attachment chips/removal, import progress, in-app image/audio/video/PDF previews, and persistent OCR/media-analysis caches that are reused across chats.
 - **Rendering**: Markdown headings and tables, native Mermaid TD/TB flowcharts, bar charts, copyable code blocks, local Python/JavaScript execution controls, and one-tap response copying.
 - **Memory**: separate persistent fact store.
-- **Tasks**: persistent queue, WorkManager scheduling across process death and device reboot, foreground notifications, checkpointed execution, automatic continuation across reasoning batches, and retry after rate limits or errors. Android 15+ data-sync foreground-service time limits are handled by saving state and resuming from the last checkpoint. There is no app-imposed daily task counter; Android may defer alarms and enforce foreground-service limits.
+- **Tasks**: persistent queue, WorkManager scheduling across process death and device reboot, foreground notifications, checkpointed execution, automatic continuation across reasoning batches, and retry after rate limits or errors. Android 15+ data-sync foreground-service time limits are handled by saving state and resuming from the last checkpoint. There is no app-imposed daily task counter; Android may defer scheduled work and enforce foreground-service limits. Tasks can be paused, resumed, cancelled or removed from the task manager.
 - **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
 - **Voice**: Android system speech recognition for dictation, plus a bundled offline American male TTS voice (Joe, CC0 1.0) with sherpa-onnx and a local en-US lexicon, fetched and packaged by GitHub Actions. Android-installed English voices remain an optional fallback/alternative.
 - **Audio attachments**: Android 13+ on-device speech recognition can transcribe compatible imported audio files using Android's audio-source input; availability depends on the device's installed recognizer. Video audio is extracted locally where its codec/container is supported. Older Android versions retain microphone dictation but cannot use this file-input path.
@@ -28,7 +28,7 @@ The app requests access to files through Android's Storage Access Framework. API
 - Video analysis samples visual frames and passes its embedded audio track directly to Android's MediaExtractor/MediaCodec decoder and on-device recognizer.
 - The offline American male speech voice is generated locally with sherpa-onnx and the Joe VITS-Piper model. Long responses are split into sentence-sized batches and assembled into a single WAV playback file. Android Text-to-Speech remains the fallback.
 - The build downloads and pins the voice model and en-US lexicon by SHA-256, then packages the model, tokens, lexicon and CC0/Apache/CMU BSD licence notices. No Piper/eSpeak native phonemizer is bundled or required.
-- Library indexing supports text/Markdown/CSV/JSON/XML/HTML, DOCX, XLSX, PPTX, ODT, ODS and EPUB. Scanned and image-based PDFs use on-device OCR when requested.
+- Library indexing supports text/Markdown/CSV/JSON/XML/HTML, DOCX, XLSX, PPTX, ODT, ODS and EPUB. Selectable text in digital PDFs is extracted and indexed locally; scanned and image-based PDF pages use on-device OCR when requested.
 
 ## Build and release
 
@@ -36,7 +36,7 @@ GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 
 
 ## Plugin credential safety
 
-Adapter manifests cannot choose a Vault credential. The user explicitly binds a Vault entry from the Installed adapters screen; mutating POST/PUT/DELETE calls require foreground confirmation, and background research is restricted to GET actions. See docs/PLUGIN_ADAPTER.md.
+Adapter manifests cannot choose a Vault credential. Search results can be installed directly when they point to a JSON manifest; users can also paste an HTTPS manifest URL. Installed adapters expose enable/disable, remove and Vault-binding controls and are available as model tools in subsequent turns. Mutating POST/PUT/DELETE calls require foreground confirmation, and background research is restricted to GET actions. See docs/PLUGIN_ADAPTER.md.
 
 - CSV Library files can be read, summarized, and edited (cell updates, row additions/deletions, and column renaming) with explicit save confirmation. DOCX text replacement updates `word/document.xml` while retaining other package parts, including embedded images; replacement is limited to text contained in individual Word text runs.
 - Library imports are SHA-256 indexed; duplicate groups can be inspected and duplicate copies removed with explicit confirmation.
