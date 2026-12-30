@@ -107,15 +107,23 @@ public final class McpClient {
       if(!compatible)throw new Exception("MCP server does not advertise protocol "+CURRENT_PROTOCOL+".");
       return new Session("",CURRENT_PROTOCOL);
     }catch(Exception statelessFailure){
-      JSONObject params=new JSONObject().put("protocolVersion",LEGACY_PROTOCOL)
-        .put("capabilities",new JSONObject())
-        .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
-      JSONObject result=request(manifest,credentials,new Session("",""),"initialize",params,true);
-      String version=result.optString("protocolVersion",LEGACY_PROTOCOL);
-      if(!LEGACY_PROTOCOL.equals(version))throw new Exception("Unsupported MCP protocol version: "+version);
-      Session initialized=new Session(LAST_SESSION.get(),version);
-      notifyInitialized(manifest,credentials,initialized);
-      return initialized;
+      String[] legacyVersions={"2025-11-25","2025-06-18","2025-03-26"};
+      Exception last=statelessFailure;
+      for(String requested:legacyVersions){
+        try{
+          LAST_SESSION.set("");
+          JSONObject params=new JSONObject().put("protocolVersion",requested)
+            .put("capabilities",new JSONObject())
+            .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
+          JSONObject result=request(manifest,credentials,new Session("",""),"initialize",params,true);
+          String version=result.optString("protocolVersion",requested);
+          if(!version.equals(requested))throw new Exception("MCP server negotiated unsupported protocol version: "+version);
+          Session initialized=new Session(LAST_SESSION.get(),version);
+          notifyInitialized(manifest,credentials,initialized);
+          return initialized;
+        }catch(Exception failure){last=failure;}
+      }
+      throw new Exception("MCP server supports neither the current stateless protocol nor compatible session-based versions: "+last.getMessage(),last);
     }
   }
 
@@ -136,14 +144,19 @@ public final class McpClient {
 
   private static boolean validTool(JSONObject tool){
     String name=tool.optString("name");JSONObject schema=tool.optJSONObject("inputSchema");
-    return name!=null&&!name.trim().isEmpty()&&name.length()<=128&&!name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")&&schema!=null&&schema.toString().length()<=20000;
+    if(name==null||name.trim().isEmpty()||name.length()>128||name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")||schema==null||!"object".equals(schema.optString("type","object"))||schema.toString().length()>20000)return false;
+    JSONObject properties=schema.optJSONObject("properties");
+    if(properties!=null&&properties.length()>50)return false;
+    JSONArray required=schema.optJSONArray("required");
+    if(required!=null&&properties!=null)for(int i=0;i<required.length();i++)if(!properties.has(required.optString(i)))return false;
+    return true;
   }
 
   private static final ThreadLocal<String> LAST_SESSION=new ThreadLocal<>();
 
 
   private static void closeSession(JSONObject manifest,java.util.Map<String,String> credentials,Session session){
-    if(session==null||session.id.isEmpty()||!LEGACY_PROTOCOL.equals(session.protocol))return;
+    if(session==null||session.id.isEmpty()||CURRENT_PROTOCOL.equals(session.protocol))return;
     try{
       URL url=new URL(manifest.optString("url"));HttpURLConnection c=(HttpURLConnection)url.openConnection();
       c.setConnectTimeout(3000);c.setReadTimeout(3000);c.setRequestMethod("DELETE");
