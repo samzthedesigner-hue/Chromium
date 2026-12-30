@@ -33,3 +33,7 @@ The app requests access to files through Android's Storage Access Framework. API
 ## Build and release
 
 GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. It runs Python sandbox tests, Android unit tests and lint, builds debug and release APKs, enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
+
+## Plugin credential safety
+
+Adapter manifests cannot choose a Vault credential. The user explicitly binds a Vault entry from the Installed adapters screen; mutating POST/PUT/DELETE calls require foreground confirmation, and background research is restricted to GET actions. See docs/PLUGIN_ADAPTER.md.
