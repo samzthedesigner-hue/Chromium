@@ -27,7 +27,7 @@ The app requests access to files through Android's Storage Access Framework. API
 - Android's on-device SpeechRecognizer handles imported audio transcription and microphone dictation; no Whisper model or cloud transcription provider is used.
 - Video analysis samples visual frames and passes its embedded audio track directly to Android's MediaExtractor/MediaCodec decoder and on-device recognizer.
 - The offline American male speech voice is generated locally with sherpa-onnx and the Joe VITS-Piper model. Long responses are split into sentence-sized batches and assembled into a single WAV playback file. Android Text-to-Speech remains the fallback.
-- The build downloads and pins the voice model and en-US lexicon by SHA-256, then packages the model, tokens, lexicon and CC0/Apache licence notices. No Piper/eSpeak native phonemizer is bundled or required.
+- The build downloads and pins the voice model and en-US lexicon by SHA-256, then packages the model, tokens, lexicon and CC0/Apache/CMU BSD licence notices. No Piper/eSpeak native phonemizer is bundled or required.
 - Library indexing supports text/Markdown/CSV/JSON/XML/HTML, DOCX, XLSX, PPTX, ODT, ODS and EPUB. Scanned and image-based PDFs use on-device OCR when requested.
 
 ## Build and release
