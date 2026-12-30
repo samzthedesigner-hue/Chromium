@@ -130,7 +130,12 @@ jobs:
         run: gradle --no-daemon testDebugUnitTest
 
       - name: Run Android lint
-        run: gradle --no-daemon lintDebug
+        run: |
+          if ! gradle --no-daemon lintDebug; then
+            REPORT=app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            if [ -f "$REPORT" ]; then cat "$REPORT"; fi
+            exit 1
+          fi
 
       - name: Run Android 15 emulator smoke test
         uses: reactivecircus/android-emulator-runner@v2
