@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class McpClient {
   private static final AtomicInteger IDS=new AtomicInteger(1);
   private static final String CURRENT_PROTOCOL="2026-07-28";
+  private static final String[] LEGACY_PROTOCOLS={"2025-11-25","2025-06-18","2025-03-26"};
   private McpClient(){}
 
   public static JSONArray discover(String query)throws Exception{
@@ -47,6 +48,7 @@ public final class McpClient {
         results.put(new JSONObject().put("kind","mcp").put("title",server.optString("title",server.optString("name","MCP server")))
           .put("description",server.optString("description","")).put("registry_name",server.optString("name",""))
           .put("version",server.optString("version","latest")).put("url",endpoint)
+          .put("supported_protocol_versions",remote.optJSONArray("supportedProtocolVersions")==null?new JSONArray():remote.optJSONArray("supportedProtocolVersions"))
           .put("headers",safeHeaders(remote.optJSONArray("headers")) )
           .put("registry_url","https://registry.modelcontextprotocol.io/v0.1/servers/"+URLEncoder.encode(server.optString("name",""),"UTF-8")+"/versions/latest"));
       }
