@@ -97,7 +97,13 @@ class _Runner:
         if isinstance(node, ast.BinOp):
             fn = self.binary.get(type(node.op))
             if fn is None: raise ValueError("Operator is not allowed.")
-            return self.checked(fn(self.expression(node.left), self.expression(node.right)))
+            left, right = self.expression(node.left), self.expression(node.right)
+            if isinstance(node.op, ast.Mult):
+                if isinstance(left, (str, list, tuple)) and isinstance(right, int) and len(left) * max(0, right) > 100000:
+                    raise ValueError("Repeated value exceeds the 100,000-item limit.")
+                if isinstance(right, (str, list, tuple)) and isinstance(left, int) and len(right) * max(0, left) > 100000:
+                    raise ValueError("Repeated value exceeds the 100,000-item limit.")
+            return self.checked(fn(left, right))
         if isinstance(node, ast.UnaryOp):
             v = self.expression(node.operand)
             if isinstance(node.op, ast.UAdd): return self.checked(+v)
