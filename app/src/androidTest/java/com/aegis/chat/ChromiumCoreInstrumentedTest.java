@@ -263,8 +263,10 @@ public class ChromiumCoreInstrumentedTest {
       }
       assertNotNull(readFunction);assertNotNull(writeFunction);
       assertTrue(readFunction.length()<=64);assertTrue(writeFunction.length()<=64);
-      assertEquals("read",manager.permissionForTool(readFunction));
+      assertEquals("confirm",manager.permissionForTool(readFunction));
       assertEquals("confirm",manager.permissionForTool(writeFunction));
+      manager.setToolPermission(id,"read_items","read");
+      assertEquals("read",manager.permissionForTool(readFunction));
       manager.setToolPermission(id,"read_items","deny");
       assertEquals("deny",manager.permissionForTool(readFunction));
       try {
