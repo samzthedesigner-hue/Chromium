@@ -35,7 +35,15 @@ public final class McpClient {
         JSONObject remote=remotes.optJSONObject(j);if(remote==null)continue;
         String type=remote.optString("type","").toLowerCase(Locale.US);
         String endpoint=remote.optString("url","").trim();
-        if(!"streamable-http".equals(type)||!validPublicHttps(endpoint))continue;
+        JSONObject urlVariables=remote.optJSONObject("variables");
+        if(!"streamable-http".equals(type)||endpoint.contains("{")||endpoint.contains("}")||
+           (urlVariables!=null&&urlVariables.length()>0)||!validPublicHttps(endpoint))continue;
+        JSONArray remoteHeaders=remote.optJSONArray("headers");boolean unsupportedHeaderTemplate=false;
+        if(remoteHeaders!=null)for(int h=0;h<remoteHeaders.length();h++){
+          JSONObject header=remoteHeaders.optJSONObject(h);
+          if(header!=null){JSONObject variables=header.optJSONObject("variables");if(variables!=null&&variables.length()>0){unsupportedHeaderTemplate=true;break;}}
+        }
+        if(unsupportedHeaderTemplate)continue;
         results.put(new JSONObject().put("kind","mcp").put("title",server.optString("title",server.optString("name","MCP server")))
           .put("description",server.optString("description","")).put("registry_name",server.optString("name",""))
           .put("version",server.optString("version","latest")).put("url",endpoint)
