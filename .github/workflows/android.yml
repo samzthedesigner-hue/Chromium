@@ -18,7 +18,7 @@ concurrency:
 jobs:
   android:
     name: Build and test Android app
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Check out source
@@ -51,15 +51,19 @@ jobs:
           url=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-southern_english_male-medium-int8.tar.bz2
           curl --fail --location --retry 3 "$url" -o "$archive"
           test "$(stat -c '%s' "$archive")" -eq 23601346
+          echo "d54091b468d935ed4f7b4e88dc6ea88565ab2ef8915b9ab95b50446428fd4508  $archive" | sha256sum --check --status
           mkdir -p /tmp/chromium-british-voice
           tar -xjf "$archive" -C /tmp/chromium-british-voice
           model=$(find /tmp/chromium-british-voice -type f -name '*.onnx' -print -quit)
           tokens=$(find /tmp/chromium-british-voice -type f -name 'tokens.txt' -print -quit)
+          espeak=$(find /tmp/chromium-british-voice -type d -name 'espeak-ng-data' -print -quit)
           test -n "$model" && test -s "$model"
           test -n "$tokens" && test -s "$tokens"
-          mkdir -p app/src/main/assets/tts/southern_english_male
+          test -n "$espeak" && test -d "$espeak"
+          mkdir -p app/src/main/assets/tts/southern_english_male app/src/main/assets/espeak-ng-data
           cp "$model" app/src/main/assets/tts/southern_english_male/model.onnx
           cp "$tokens" app/src/main/assets/tts/southern_english_male/tokens.txt
+          cp -a "$espeak"/. app/src/main/assets/espeak-ng-data/
           cat > app/src/main/assets/tts/southern_english_male/VOICE_LICENSE.txt <<'EOF'
           Voice: Southern English Male (English, Great Britain), medium quality, 8 speakers.
           Model repository: https://huggingface.co/csukuangfj/vits-piper-en_GB-southern_english_male-medium
