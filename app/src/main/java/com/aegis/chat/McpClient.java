@@ -356,10 +356,16 @@ public final class McpClient {
     return !value.startsWith("mcp-param-");
   }
 
+  private static boolean hasControlCharacters(String value){
+    if(value==null)return true;
+    for(int i=0;i<value.length();i++){char ch=value.charAt(i);if(ch<0x20||ch==0x7f)return true;}
+    return false;
+  }
+
   public static boolean isValidToolDefinition(JSONObject tool){
     if(tool==null)return false;
     String name=tool.optString("name");JSONObject schema=tool.optJSONObject("inputSchema");
-    if(name==null||name.trim().isEmpty()||name.length()>128||name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")||schema==null||!"object".equals(schema.optString("type","object"))||schema.toString().length()>20000)return false;
+    if(name==null||name.trim().isEmpty()||name.length()>128||hasControlCharacters(name)||schema==null||!"object".equals(schema.optString("type","object"))||schema.toString().length()>20000)return false;
     JSONObject properties=schema.optJSONObject("properties");
     if(properties!=null&&properties.length()>50)return false;
     JSONArray required=schema.optJSONArray("required");
