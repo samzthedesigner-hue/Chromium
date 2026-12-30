@@ -232,6 +232,51 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void mcpToolsRequireExplicitPermissionAndRespectReadOnlyHints() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    Store store=new Store(context);
+    PluginManager manager=new PluginManager(context,store);
+    String id="mcp_chromium_test_1234";
+    File file=store.safe(store.plugins,id+".json");
+    try {
+      org.json.JSONObject readTool=new org.json.JSONObject().put("name","read_items")
+        .put("description","Read test items")
+        .put("inputSchema",new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject()))
+        .put("annotations",new org.json.JSONObject().put("readOnlyHint",true).put("destructiveHint",false));
+      org.json.JSONObject writeTool=new org.json.JSONObject().put("name","write_item")
+        .put("description","Write test item")
+        .put("inputSchema",new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject()))
+        .put("annotations",new org.json.JSONObject().put("readOnlyHint",false).put("destructiveHint",true));
+      org.json.JSONObject manifest=new org.json.JSONObject().put("kind","mcp").put("id",id)
+        .put("name","MCP test server").put("enabled",true)
+        .put("tools",new org.json.JSONArray().put(readTool).put(writeTool));
+      Store.write(file,manifest.toString(),false);
+      org.json.JSONArray definitions=new org.json.JSONArray();manager.addToolDefinitions(definitions);
+      String readFunction=null,writeFunction=null;
+      for(int i=0;i<definitions.length();i++){
+        String name=definitions.getJSONObject(i).getJSONObject("function").optString("name");
+        if(name.contains("read_items"))readFunction=name;
+        if(name.contains("write_item"))writeFunction=name;
+      }
+      assertNotNull(readFunction);assertNotNull(writeFunction);
+      assertTrue(readFunction.length()<=64);assertTrue(writeFunction.length()<=64);
+      assertEquals("read",manager.permissionForTool(readFunction));
+      assertEquals("confirm",manager.permissionForTool(writeFunction));
+      manager.setToolPermission(id,"read_items","deny");
+      assertEquals("deny",manager.permissionForTool(readFunction));
+      try {
+        manager.setToolPermission(id,"write_item","read");
+        fail("Mutating MCP tools cannot be granted background read permission.");
+      } catch(Exception expected) {
+        assertTrue(expected.getMessage().contains("read-only"));
+      }
+      manager.setToolPermission(id,"write_item","allow");
+      assertEquals("allow",manager.permissionForTool(writeFunction));
+    } finally {
+      file.delete();
+    }
+  }
+
   @Test public void pdfRotationPreservesPageAndWritesNewCopy() throws Exception {
     Context context=ApplicationProvider.getApplicationContext();
     File source=File.createTempFile("chromium-pdf-source-",".pdf",context.getCacheDir());
