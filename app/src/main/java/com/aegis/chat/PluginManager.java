@@ -134,8 +134,10 @@ public class PluginManager {
       manifest.put("connectionState","error").put("discoveryError",failure.getMessage()==null?"Connection test failed.":failure.getMessage());
       Store.write(file,manifest.toString(),false);throw failure;
     }
-    manifest.put("tools",tools).remove("discoveryError").put("connectionState","connected")
-      .put("lastConnected",System.currentTimeMillis()).put("toolsRefreshedAt",System.currentTimeMillis());
+    manifest.put("tools",tools);
+    manifest.remove("discoveryError");
+    manifest.put("connectionState","connected").put("lastConnected",System.currentTimeMillis())
+      .put("toolsRefreshedAt",System.currentTimeMillis());
     Store.write(file,manifest.toString(),false);
     return manifest;
   }
