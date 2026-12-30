@@ -6,7 +6,7 @@ Chromium is a Java-first Android assistant. Groq supplies language-model reasoni
 Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds separate arm64-v8a and x86_64 debug/release APKs, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum per APK, and publishes tagged builds as GitHub Releases. Full builds are started manually or by a release tag; ordinary source commits do not trigger partial builds. Use the arm64-v8a release APK on most Android phones.
 
 ## Architecture
-- **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
+- **Groq**: configurable reasoning model, default `openai/gpt-oss-20b`. Optional Groq Browser Search and Code Interpreter can be enabled in Settings for GPT-OSS models; both are off by default. No Compound models.
 - **Native tools**: safe calculator, isolated JavaScript interpreter and restricted Python AST interpreter (no user-code imports, attributes, Java/Android, network or filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
 - **Library**: separate reusable private file store with metadata/hash index, attachment chips/removal, import progress, in-app image/audio/video/PDF previews, and persistent OCR/media-analysis caches that are reused across chats.
 - **Rendering**: Markdown headings and tables, native Mermaid TD/TB flowcharts, bar charts, copyable code blocks, local Python/JavaScript execution controls, and one-tap response copying.
