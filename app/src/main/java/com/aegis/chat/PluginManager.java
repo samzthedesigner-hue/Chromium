@@ -101,6 +101,7 @@ public class PluginManager {
       .put("name",result.optString("title",registryName)).put("description",result.optString("description",""))
       .put("registryName",registryName).put("registryUrl",result.optString("registry_url",""))
       .put("version",result.optString("version","latest")).put("url",endpoint)
+      .put("supportedProtocolVersions",result.optJSONArray("supported_protocol_versions")==null?new JSONArray():result.optJSONArray("supported_protocol_versions"))
       .put("remoteHeaders",remoteHeaders).put("authHeader",authHeader).put("authPrefix",authPrefix)
       .put("credentialKey","").put("credentialBindings",new JSONObject())
       .put("permissions",new JSONObject()).put("enabled",true)
@@ -251,6 +252,7 @@ public class PluginManager {
         .put("name",latest.optString("title",current.optString("name")))
         .put("description",latest.optString("description",current.optString("description")))
         .put("remoteHeaders",latest.optJSONArray("headers")==null?new JSONArray():latest.optJSONArray("headers"))
+        .put("supportedProtocolVersions",latest.optJSONArray("supported_protocol_versions")==null?new JSONArray():latest.optJSONArray("supported_protocol_versions"))
         .put("registryUrl",latest.optString("registry_url")).put("updatedAt",System.currentTimeMillis());
       Store.write(file,current.toString(),false);
       return refreshMcpTools(id);
