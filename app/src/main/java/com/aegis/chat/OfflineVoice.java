@@ -29,14 +29,16 @@ public final class OfflineVoice {
     String version=readAsset(ASSET_DIR+"/VOICE_VERSION.txt").trim();
     File marker=new File(voiceDirectory,"VOICE_VERSION.txt");
     String installed=marker.isFile()?readFile(marker).trim():"";
-    if(!version.equals(installed)){
-      deleteTree(voiceDirectory);
-      if(!voiceDirectory.mkdirs()&&!voiceDirectory.isDirectory())throw new Exception("Could not prepare offline voice storage.");
-      copyAssets(ASSET_DIR,voiceDirectory);
-    }
     File model=new File(voiceDirectory,"model.onnx");
     File tokens=new File(voiceDirectory,"tokens.txt");
     File lexicon=new File(voiceDirectory,"lexicon-en-us.txt");
+    boolean complete=model.length()>=1024*1024&&tokens.length()>0&&lexicon.length()>0;
+    if(!version.equals(installed)||!complete){
+      deleteTree(voiceDirectory);
+      if(!voiceDirectory.mkdirs()&&!voiceDirectory.isDirectory())throw new Exception("Could not prepare offline voice storage.");
+      copyAssets(ASSET_DIR,voiceDirectory);
+      try(FileOutputStream markerOut=new FileOutputStream(marker)){markerOut.write(version.getBytes("UTF-8"));}
+    }
     if(model.length()<1024*1024||tokens.length()==0||lexicon.length()==0)
       throw new Exception("Bundled offline voice assets are incomplete.");
     OfflineTtsVitsModelConfig vits=OfflineTtsVitsModelConfig.builder()
@@ -94,6 +96,7 @@ public final class OfflineVoice {
   }
 
   private void copyAssets(String assetPath,File destination)throws Exception{
+    if(assetPath.endsWith("/VOICE_VERSION.txt"))return;
     String[] children=context.getAssets().list(assetPath);
     if(children!=null&&children.length>0){
       if(!destination.exists()&&!destination.mkdirs())throw new Exception("Could not create offline voice directory.");
