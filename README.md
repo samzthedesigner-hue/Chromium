@@ -1,27 +1,17 @@
 # Chromium for Android
 
-Chromium is an Android-first AI work environment. Groq supplies the language model; the application owns tools, orchestration, Library, persistent memory, storage, research queues and integrations.
+Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-
-Requires JDK 17, Android SDK 35 and Gradle 8.9 or compatible. Run `gradle assembleDebug assembleRelease`.
+Open with Android Studio or run `gradle assembleDebug assembleRelease`. The GitHub Actions workflow builds APKs, enforces a 150 MiB maximum, and publishes tagged builds as GitHub Releases.
 
 ## Architecture
+- **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
+- **Native tools**: safe calculator, HTTPS fetch, app-side web search, workspace and Library operations.
+- **Library**: separate reusable private file store with metadata/hash index.
+- **Memory**: separate persistent fact store.
+- **Tasks**: persistent queue, Android AlarmManager scheduling and foreground execution service. Android may defer background alarms under system power policy; no app-imposed daily task counter.
+- **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
+- **Voice**: Android speech recognition and Android Text-to-Speech; no large bundled model assets.
 
-- `Agent`: Groq reasoning and tool-call loop.
-- `Tools`: application-side tool execution; Groq-hosted Browser Search and Code Interpreter are not required.
-- `LibraryStore`: durable reusable files and metadata indexes, separate from chats.
-- `MemoryStore`: durable memory, separate from chat transcripts and Library blobs.
-- `TaskQueue`: persistent task records and schedule metadata.
-- `TaskService`: Android foreground-service entry point for visible long-running work.
-
-## Constraints
-
-- No external application server.
-- Credentials remain local in app preferences/Vault integration; never commit secrets.
-- Optional service adapters are not bundled into the base APK.
-- Release APK must remain at or below 150 MiB; CI fails otherwise.
-
-## Current implementation status
-
-This repository is the initial native foundation. Rich document rendering, safe sandboxed code execution, full adapter installation/runtime, task scheduler recovery/Worker integration, local TTS asset selection, and comprehensive automated tests are staged for subsequent implementation and validation. The CI workflow is the build gate, not a claim that all capabilities are complete.
+The app requests access to files through Android's Storage Access Framework. API keys are configured in app Settings and are never stored in GitHub Actions.
