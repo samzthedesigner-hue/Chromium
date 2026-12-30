@@ -61,8 +61,9 @@ public class PluginManager {
         schema=new JSONObject().put("type","object").put("properties",new JSONObject());
       String description=tool.optString("description","MCP server tool");
       if(description.length()>500)description=description.substring(0,500);
+      String functionName=mcpToolName(id,original);if(functionName.length()>64)continue;
       definitions.put(new JSONObject().put("type","function").put("function",
-        new JSONObject().put("name",mcpToolName(id,original)).put("description",description)
+        new JSONObject().put("name",functionName).put("description",description)
           .put("parameters",schema)));
     }
   }
@@ -187,6 +188,37 @@ public class PluginManager {
     JSONObject permissions=manifest.optJSONObject("permissions");if(permissions==null)permissions=new JSONObject();
     permissions.put(toolName,permission);manifest.put("permissions",permissions);
     Store.write(file,manifest.toString(),false);
+  }
+
+  public void setActionPermission(String id,String actionName,String permission)throws Exception{
+    if(!"read".equals(permission)&&!"confirm".equals(permission)&&!"allow".equals(permission)&&!"deny".equals(permission))
+      throw new Exception("Permission must be read, confirm, allow or deny.");
+    File file=store.safe(store.plugins,id+".json");if(!file.isFile())throw new Exception("Installed adapter not found.");
+    JSONObject manifest=new JSONObject(Store.read(file));JSONArray actions=manifest.optJSONArray("actions");JSONObject selected=null;
+    if(actions!=null)for(int i=0;i<actions.length();i++){JSONObject action=actions.optJSONObject(i);if(action!=null&&actionName.equals(action.optString("name")))selected=action;}
+    if(selected==null)throw new Exception("Adapter action not found.");
+    boolean readOnly="GET".equalsIgnoreCase(selected.optString("method","GET"));
+    if("read".equals(permission)&&!readOnly)throw new Exception("Only GET adapter actions can be granted background read permission.");
+    JSONObject permissions=manifest.optJSONObject("permissions");if(permissions==null)permissions=new JSONObject();
+    permissions.put(actionName,permission);manifest.put("permissions",permissions);Store.write(file,manifest.toString(),false);
+  }
+
+  public String permissionForAction(String functionName)throws Exception{
+    if(functionName==null||!functionName.startsWith("adapter_"))return "deny";
+    String raw=functionName.substring("adapter_".length());JSONArray adapters=installed();
+    for(int i=0;i<adapters.length();i++){
+      JSONObject manifest=adapters.getJSONObject(i);String id=manifest.optString("id");
+      if(!raw.startsWith(id+"_"))continue;
+      String actionName=raw.substring(id.length()+1);JSONArray actions=manifest.optJSONArray("actions");
+      if(actions==null)continue;
+      for(int j=0;j<actions.length();j++){
+        JSONObject action=actions.getJSONObject(j);if(!actionName.equals(action.optString("name")))continue;
+        JSONObject permissions=manifest.optJSONObject("permissions");
+        if(permissions!=null&&permissions.has(actionName))return permissions.optString(actionName);
+        return "GET".equalsIgnoreCase(action.optString("method","GET"))?"read":"confirm";
+      }
+    }
+    return "deny";
   }
 
   public String permissionForTool(String functionName)throws Exception{
@@ -364,6 +396,8 @@ public class PluginManager {
   }
 
   public boolean isReadOnlyAction(String toolName)throws Exception {
+    if(toolName!=null&&toolName.startsWith("mcp_"))return "read".equals(permissionForTool(toolName));
+    if(toolName!=null&&toolName.startsWith("adapter_"))return "read".equals(permissionForAction(toolName));
     if(toolName.startsWith("mcp_")){
       String raw=toolName.substring("mcp_".length());
       JSONArray adapters=installed();
@@ -430,9 +464,9 @@ public class PluginManager {
       if(actions!=null)for(int j=0;j<actions.length();j++)
         if(actions.getJSONObject(j).optString("name").equals(actionName))action=actions.getJSONObject(j);
       if(action==null)continue;
-      String method=action.optString("method","GET").toUpperCase(Locale.US);
-      if(background&&!"GET".equals(method))
-        throw new Exception("Background research may only call read-only GET adapter actions.");
+      String permission=permissionForAction(toolName);
+      if("deny".equals(permission))throw new Exception("This adapter action is blocked by its permission setting.");
+      if(background&&!"read".equals(permission))throw new Exception("Background research may only call adapter actions explicitly granted read permission.");
       String key=manifest.optString("credentialKey","");
       String token=key.isEmpty()?"":new VaultStore(context).get(key);
       return invoke(id,action,args,token);
