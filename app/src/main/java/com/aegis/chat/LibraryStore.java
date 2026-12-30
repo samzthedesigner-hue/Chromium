@@ -63,7 +63,14 @@ public class LibraryStore{
   if(!oldName.endsWith(".attribution.txt")){String oldSide=oldName+".attribution.txt",newSide=newName+".attribution.txt";File side=store.safe(store.library,oldSide);if(side.exists())rename(oldSide,newSide);}
   return true;
  }
- public synchronized String readText(String name)throws Exception{File idx=store.safe(store.indexes,name+".txt");if(idx.exists())return Store.read(idx);File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;}
+ public synchronized String readText(String name)throws Exception{
+  for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())return Store.read(idx);}
+  File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;
+ }
+ public synchronized void saveOcr(String name,String text)throws Exception{
+  File file=store.safe(store.library,name);if(!file.isFile())throw new Exception("Library file not found.");
+  Store.write(store.safe(store.indexes,name+".ocr.txt"),text==null?"":text,false);
+ }
  public synchronized String searchText(String query,int limit)throws Exception{
   if(query==null||query.trim().isEmpty())return "Enter search terms.";
   java.util.LinkedHashSet<String> terms=new java.util.LinkedHashSet<>();
