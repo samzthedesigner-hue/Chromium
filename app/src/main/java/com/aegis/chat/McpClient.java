@@ -252,7 +252,7 @@ public final class McpClient {
     for(int i=0;i<input.length()&&output.length()<20;i++){
       JSONObject header=input.optJSONObject(i);if(header==null)continue;
       String name=header.optString("name","").trim();
-      if(!name.matches("[A-Za-z0-9-]{1,64}"))continue;
+      if(!isSafeCredentialHeader(name))continue;
       JSONObject safe=new JSONObject().put("name",name)
         .put("description",header.optString("description","").substring(0,Math.min(200,header.optString("description","").length())))
         .put("isRequired",header.optBoolean("isRequired",false))
