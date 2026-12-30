@@ -47,6 +47,34 @@ public final class XlsxEditor {
     return output;
   }
 
+  public static String readSheet(File source,String sheetName)throws Exception{
+    String path=resolveSheet(source,sheetName),xml=zipText(source,path,10*1024*1024);
+    java.util.ArrayList<String> shared=new java.util.ArrayList<>();
+    try{String sharedXml=zipText(source,"xl/sharedStrings.xml",10*1024*1024);Matcher items=Pattern.compile("<si\\b[^>]*>(.*?)</si>",Pattern.DOTALL).matcher(sharedXml);while(items.find()){StringBuilder value=new StringBuilder();Matcher parts=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(items.group(1));while(parts.find())value.append(xmlDecode(parts.group(1)));shared.add(value.toString());}}catch(Exception ignored){}
+    org.json.JSONArray rows=new org.json.JSONArray();Matcher rowMatcher=Pattern.compile("<row\\b([^>]*)>(.*?)</row>",Pattern.DOTALL).matcher(xml);int rowCount=0;
+    while(rowMatcher.find()&&rowCount<200){
+      org.json.JSONArray row=new org.json.JSONArray();java.util.TreeMap<Integer,String> cells=new java.util.TreeMap<>();
+      Matcher cellMatcher=Pattern.compile("<c\\b([^>]*?)(?:>(.*?)</c>|/>)",Pattern.DOTALL).matcher(rowMatcher.group(2));
+      while(cellMatcher.find()){
+        String attrs=cellMatcher.group(1),body=cellMatcher.group(2)==null?"":cellMatcher.group(2);
+        String ref=attribute(attrs,"r");int col=columnNumber(ref);if(col<0||col>=40)continue;
+        String type=attribute(attrs,"t"),value="";
+        if("inlineStr".equals(type)){Matcher text=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(body);StringBuilder b=new StringBuilder();while(text.find())b.append(xmlDecode(text.group(1)));value=b.toString();}
+        else{Matcher v=Pattern.compile("<v[^>]*>(.*?)</v>",Pattern.DOTALL).matcher(body);if(v.find()){value=xmlDecode(v.group(1));if("s".equals(type)){try{value=shared.get(Integer.parseInt(value));}catch(Exception ignored){}}}}
+        cells.put(col,value);
+      }
+      int max=cells.isEmpty()?-1:cells.lastKey();for(int col=0;col<=max;col++)row.put(cells.containsKey(col)?cells.get(col):"");
+      rows.put(row);rowCount++;
+    }
+    return rows.toString(2)+(rowCount>=200?"\\n[Showing first 200 rows and 40 columns.]":"");
+  }
+
+  private static int columnNumber(String ref){
+    if(ref==null||ref.isEmpty())return -1;int value=0;
+    for(int i=0;i<ref.length()&&Character.isLetter(ref.charAt(i));i++)value=value*26+(Character.toUpperCase(ref.charAt(i))-'A'+1);
+    return value-1;
+  }
+
   private static String resolveSheet(File file,String sheetName)throws Exception{
     String workbook=zipText(file,"xl/workbook.xml",5*1024*1024);
     String rels=zipText(file,"xl/_rels/workbook.xml.rels",5*1024*1024);
