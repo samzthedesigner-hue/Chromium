@@ -102,9 +102,9 @@ public class TaskService extends Service {
             continue;
           }
           if(Agent.CONTINUE_REQUIRED.equals(result)) {
-            long next=System.currentTimeMillis()+30000L;
-            queue.defer(id,"Progress checkpoint saved. Continuing automatically.",next);
-            notifyResult("Research continues: "+task.optString("title"));
+            queue.update(id,"queued","Progress checkpoint saved. Continuing automatically.");
+            new TaskScheduler(this).schedule(id,System.currentTimeMillis()+300000L);
+            notifyProgress("Continuing research: "+task.optString("title"));
             continue;
           }
 
