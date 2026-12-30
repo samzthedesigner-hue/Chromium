@@ -439,12 +439,10 @@ public final class McpClient {
       connection.setRequestProperty("Content-Type","application/json");
       connection.setRequestProperty("Accept","application/json, text/event-stream");
       connection.setRequestProperty("User-Agent","Chromium-Android/3.9.0");
-      if(CURRENT_PROTOCOL.equals(session.protocol)){
-        connection.setRequestProperty("Mcp-Method",method);
-        if(params!=null){
-          String routedName=params.optString("name",params.optString("uri",""));
-          if(!routedName.isEmpty())connection.setRequestProperty("Mcp-Name",routedName);
-        }
+      connection.setRequestProperty("Mcp-Method",method);
+      if(params!=null){
+        String routedName=params.optString("name",params.optString("uri",""));
+        if(!routedName.isEmpty())connection.setRequestProperty("Mcp-Name",routedName);
       }
       if(!session.protocol.isEmpty())connection.setRequestProperty("MCP-Protocol-Version",session.protocol);
       if(!session.id.isEmpty())connection.setRequestProperty("Mcp-Session-Id",session.id);
