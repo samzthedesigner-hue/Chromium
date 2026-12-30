@@ -69,9 +69,10 @@ public final class TaskWorker extends Worker {
       SharedPreferencesProvider preferences=new SharedPreferencesProvider(getApplicationContext());
       JSONArray history=new JSONArray().put(new JSONObject().put("role","user").put("content",task.optString("prompt")));
       JSONArray resume=task.optJSONArray("messages");
-      Tools tools=new Tools(store,what->false,true,taskId,task.optString("project",""));
+      final String runningTaskId=taskId;final TaskQueue activeQueue=queue;
+      Tools tools=new Tools(store,what->false,true,runningTaskId,task.optString("project",""));
       String result=agent.runTask(preferences.get(),store,tools,history,this::notifyProgress,
-        resume,messages->queue.checkpoint(taskId,messages));
+        resume,messages->activeQueue.checkpoint(runningTaskId,messages));
       activeAgent=null;
       if(isStopped()||stopHandled)return Result.success();
       if(!taskFile.isFile())return Result.success();
