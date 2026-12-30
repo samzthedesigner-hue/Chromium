@@ -93,7 +93,7 @@ public final class McpClient {
       JSONObject structured=result.optJSONObject("structuredContent");
       if(structured!=null)return structured.toString(2);
       return renderContent(result.optJSONArray("content"));
-    }finally{closeSession(manifest,credential,session);}
+    }finally{closeSession(manifest,credentials,session);}
   }
 
   private static Session initialize(JSONObject manifest,java.util.Map<String,String> credentials)throws Exception{
