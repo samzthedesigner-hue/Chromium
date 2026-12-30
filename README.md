@@ -9,6 +9,7 @@ Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub 
 - **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
 - **Native tools**: safe calculator, isolated JavaScript interpreter and restricted Python AST interpreter (no user-code imports, attributes, Java/Android, network or filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
 - **Library**: separate reusable private file store with metadata/hash index, attachment chips/removal, import progress, in-app image/audio/video/PDF previews, and persistent OCR/media-analysis caches that are reused across chats.
+- **Rendering**: Markdown headings and tables, native Mermaid TD/TB flowcharts, bar charts, copyable code blocks, local Python/JavaScript execution controls, and one-tap response copying.
 - **Memory**: separate persistent fact store.
 - **Tasks**: persistent queue, Android AlarmManager scheduling, foreground notifications, saved agent/tool checkpoints, automatic continuation across reasoning batches, and retry after rate limits or errors. There is no app-imposed daily task counter; Android may defer alarms and enforce foreground-service limits.
 - **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
