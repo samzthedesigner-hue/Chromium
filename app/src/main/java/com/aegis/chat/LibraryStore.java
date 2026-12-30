@@ -28,7 +28,7 @@ public class LibraryStore{
     if(score==0)continue;
     long age=Math.max(0,System.currentTimeMillis()-file.lastModified());
     score+=(int)Math.max(0,5-age/86400000L);
-    String snippet=body.isEmpty()?"Filename match":first<0?"Filename match":body.substring(Math.max(0,first-100),Math.min(body.length(),first+350)).replaceAll("\\\\s+"," ");
+    String snippet=body.isEmpty()?"Filename match":first<0?"Filename match":body.substring(Math.max(0,first-100),Math.min(body.length(),first+350)).replaceAll("\\s+"," ");
     results.add(new JSONObject().put("name",name).put("score",score).put("snippet",snippet));
   }
   java.util.Collections.sort(results,(a,b)->Integer.compare(b.optInt("score"),a.optInt("score")));
