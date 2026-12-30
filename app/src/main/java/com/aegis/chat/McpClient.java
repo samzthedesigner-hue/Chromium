@@ -88,6 +88,7 @@ public final class McpClient {
       JSONObject params=new JSONObject().put("name",toolName).put("arguments",arguments==null?new JSONObject():arguments);
       if(CURRENT_PROTOCOL.equals(session.protocol))params.put("_meta",metadata(session.protocol));
       JSONObject result=request(manifest,credentials,session,"tools/call",params,true);
+      if("input_required".equals(result.optString("resultType")))throw new Exception("This MCP tool requires an interactive multi-round-trip input exchange that Chromium does not yet support. Ask the user to provide the missing values through the tool's normal arguments or use another tool.");
       if(result.optBoolean("isError",false))throw new Exception(renderContent(result.optJSONArray("content")));
       JSONObject structured=result.optJSONObject("structuredContent");
       if(structured!=null)return structured.toString(2);
