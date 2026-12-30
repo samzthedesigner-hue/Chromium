@@ -131,6 +131,7 @@ public class TaskService extends Service {
 
           queue.update(id,"completed",result);
           notifyResult("Completed: "+task.optString("title"));
+          if(!store.safe(store.tasks,id+".json").isFile())continue;
 
           String cadence=task.optString("cadence","once");
           if("daily".equals(cadence)||"weekly".equals(cadence)) {
