@@ -9,7 +9,6 @@ import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.label.*;
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions;
 import java.io.File;
-import java.nio.ByteBuffer;
 
 /** Local image/video analysis and Android-native audio transcription. */
 public final class MediaAnalyzer {
@@ -65,12 +64,11 @@ public final class MediaAnalyzer {
         finally{b.recycle();}
       }
     } finally { r.release(); }
-    File audio=null;
     try {
       out.append("\nAudio transcript (Android on-device):\n").append(AudioTranscriber.transcribe(c,f));
     } catch(Exception e) {
       out.append("\nAudio transcription unavailable: ").append(e.getMessage());
-    } finally { }
+    }
     return out.toString();
   }
 
