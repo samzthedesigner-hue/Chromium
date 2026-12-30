@@ -65,14 +65,21 @@ public final class McpClient {
     JSONObject params=new JSONObject().put("protocolVersion",PROTOCOL)
       .put("capabilities",new JSONObject())
       .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
-    JSONObject result=request(manifest,credential,new Session("",""),"initialize",params,false);
+    LAST_SESSION.set("");
+    JSONObject result=request(manifest,credential,new Session("",""),"initialize",params,true);
     String version=result.optString("protocolVersion",PROTOCOL);
-    // Session ID is carried by the response header and is captured in request().
-    String session=lastSession;
-    return new Session(session,version);
+    String session=LAST_SESSION.get();
+    Session initialized=new Session(session,version);
+    notifyInitialized(manifest,credential,initialized);
+    return initialized;
   }
 
-  private static volatile String lastSession="";
+  private static final ThreadLocal<String> LAST_SESSION=new ThreadLocal<>();
+
+
+  private static void notifyInitialized(JSONObject manifest,String credential,Session session)throws Exception{
+    request(manifest,credential,session,"notifications/initialized",new JSONObject(),false);
+  }
 
   private static JSONObject request(JSONObject manifest,String credential,Session session,
                                      String method,JSONObject params,boolean hasParams)throws Exception{
@@ -98,16 +105,18 @@ public final class McpClient {
           throw new Exception("Invalid MCP credential header configuration.");
         connection.setRequestProperty(header,prefix.isEmpty()?credential:prefix+" "+credential);
       }
-      JSONObject body=new JSONObject().put("jsonrpc","2.0").put("id",IDS.getAndIncrement()).put("method",method);
+      JSONObject body=new JSONObject().put("jsonrpc","2.0").put("method",method);
+      if(!method.startsWith("notifications/"))body.put("id",IDS.getAndIncrement());
       if(hasParams)body.put("params",params==null?new JSONObject():params);
       try(OutputStream output=connection.getOutputStream()){output.write(body.toString().getBytes("UTF-8"));}
       int status=connection.getResponseCode();
       if(status==401||status==403)throw new Exception("MCP server requires authentication. Bind a compatible token in Chromium Vault.");
       if(status>=300&&status<400)throw new Exception("MCP endpoint redirect blocked for security.");
       if(status==202)return new JSONObject();
+      if(method.startsWith("notifications/")&&status<300)return new JSONObject();
       if(status>=400)throw new Exception("MCP HTTP "+status+": "+read(connection.getErrorStream(),500000));
       String sessionId=connection.getHeaderField("MCP-Session-Id");
-      if(sessionId!=null&&!sessionId.isEmpty())lastSession=sessionId;
+      if(sessionId!=null&&!sessionId.isEmpty())LAST_SESSION.set(sessionId);
       String response=read(connection.getInputStream(),2000000);
       JSONObject envelope=parseJsonOrSse(response);
       JSONObject error=envelope.optJSONObject("error");
