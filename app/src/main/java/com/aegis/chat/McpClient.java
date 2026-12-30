@@ -48,13 +48,22 @@ public final class McpClient {
   }
 
   public static JSONArray listTools(JSONObject manifest,String credential)throws Exception{
-    Session session=initialize(manifest,credential);
+    java.util.HashMap<String,String> headers=new java.util.HashMap<>();
+    if(credential!=null&&!credential.isEmpty()){
+      String header=manifest.optString("authHeader","Authorization"),prefix=manifest.optString("authPrefix","Bearer");
+      headers.put(header,prefix.isEmpty()?credential:prefix+" "+credential);
+    }
+    return listTools(manifest,headers);
+  }
+
+  public static JSONArray listTools(JSONObject manifest,java.util.Map<String,String> credentials)throws Exception{
+    Session session=initialize(manifest,credentials);
     try{
       JSONArray tools=new JSONArray();String cursor=null;
       for(int page=0;page<5;page++){
         JSONObject params=new JSONObject();if(cursor!=null)params.put("cursor",cursor);
         if(CURRENT_PROTOCOL.equals(session.protocol))params.put("_meta",metadata(session.protocol));
-        JSONObject result=request(manifest,credential,session,"tools/list",params,true);
+        JSONObject result=request(manifest,credentials,session,"tools/list",params,true);
         JSONArray pageTools=result.optJSONArray("tools");
         if(pageTools!=null)for(int i=0;i<pageTools.length()&&tools.length()<200;i++){
           JSONObject tool=pageTools.optJSONObject(i);if(tool!=null&&validTool(tool))tools.put(tool);
@@ -62,15 +71,24 @@ public final class McpClient {
         cursor=result.optString("nextCursor",null);if(cursor==null||cursor.isEmpty())break;
       }
       return tools;
-    }finally{closeSession(manifest,credential,session);}
+    }finally{closeSession(manifest,credentials,session);}
   }
 
   public static String callTool(JSONObject manifest,String credential,String toolName,JSONObject arguments)throws Exception{
-    Session session=initialize(manifest,credential);
+    java.util.HashMap<String,String> headers=new java.util.HashMap<>();
+    if(credential!=null&&!credential.isEmpty()){
+      String header=manifest.optString("authHeader","Authorization"),prefix=manifest.optString("authPrefix","Bearer");
+      headers.put(header,prefix.isEmpty()?credential:prefix+" "+credential);
+    }
+    return callTool(manifest,headers,toolName,arguments);
+  }
+
+  public static String callTool(JSONObject manifest,java.util.Map<String,String> credentials,String toolName,JSONObject arguments)throws Exception{
+    Session session=initialize(manifest,credentials);
     try{
       JSONObject params=new JSONObject().put("name",toolName).put("arguments",arguments==null?new JSONObject():arguments);
       if(CURRENT_PROTOCOL.equals(session.protocol))params.put("_meta",metadata(session.protocol));
-      JSONObject result=request(manifest,credential,session,"tools/call",params,true);
+      JSONObject result=request(manifest,credentials,session,"tools/call",params,true);
       if(result.optBoolean("isError",false))throw new Exception(renderContent(result.optJSONArray("content")));
       JSONObject structured=result.optJSONObject("structuredContent");
       if(structured!=null)return structured.toString(2);
@@ -78,21 +96,21 @@ public final class McpClient {
     }finally{closeSession(manifest,credential,session);}
   }
 
-  private static Session initialize(JSONObject manifest,String credential)throws Exception{
+  private static Session initialize(JSONObject manifest,java.util.Map<String,String> credentials)throws Exception{
     LAST_SESSION.set("");
     try{
       JSONObject params=new JSONObject().put("_meta",metadata(CURRENT_PROTOCOL));
-      request(manifest,credential,new Session("",CURRENT_PROTOCOL),"server/discover",params,true);
+      request(manifest,credentials,new Session("",CURRENT_PROTOCOL),"server/discover",params,true);
       return new Session("",CURRENT_PROTOCOL);
     }catch(Exception statelessFailure){
       JSONObject params=new JSONObject().put("protocolVersion",LEGACY_PROTOCOL)
         .put("capabilities",new JSONObject())
         .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
-      JSONObject result=request(manifest,credential,new Session("",""),"initialize",params,true);
+      JSONObject result=request(manifest,credentials,new Session("",""),"initialize",params,true);
       String version=result.optString("protocolVersion",LEGACY_PROTOCOL);
       if(!LEGACY_PROTOCOL.equals(version))throw new Exception("Unsupported MCP protocol version: "+version);
       Session initialized=new Session(LAST_SESSION.get(),version);
-      notifyInitialized(manifest,credential,initialized);
+      notifyInitialized(manifest,credentials,initialized);
       return initialized;
     }
   }
@@ -111,24 +129,23 @@ public final class McpClient {
   private static final ThreadLocal<String> LAST_SESSION=new ThreadLocal<>();
 
 
-  private static void closeSession(JSONObject manifest,String credential,Session session){
+  private static void closeSession(JSONObject manifest,java.util.Map<String,String> credentials,Session session){
     if(session==null||session.id.isEmpty()||!LEGACY_PROTOCOL.equals(session.protocol))return;
     try{
       URL url=new URL(manifest.optString("url"));HttpURLConnection c=(HttpURLConnection)url.openConnection();
       c.setConnectTimeout(3000);c.setReadTimeout(3000);c.setRequestMethod("DELETE");
       c.setRequestProperty("Mcp-Session-Id",session.id);c.setRequestProperty("MCP-Protocol-Version",session.protocol);
       c.setRequestProperty("Mcp-Method","DELETE");c.setRequestProperty("Mcp-Name","Chromium");
-      String header=manifest.optString("authHeader","Authorization"),prefix=manifest.optString("authPrefix","Bearer");
-      if(credential!=null&&!credential.isEmpty())c.setRequestProperty(header,prefix.isEmpty()?credential:prefix+" "+credential);
+      if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet())c.setRequestProperty(entry.getKey(),entry.getValue());
       c.getResponseCode();c.disconnect();
     }catch(Exception ignored){}
   }
 
-  private static void notifyInitialized(JSONObject manifest,String credential,Session session)throws Exception{
-    request(manifest,credential,session,"notifications/initialized",new JSONObject(),false);
+  private static void notifyInitialized(JSONObject manifest,java.util.Map<String,String> credentials,Session session)throws Exception{
+    request(manifest,credentials,session,"notifications/initialized",new JSONObject(),false);
   }
 
-  private static JSONObject request(JSONObject manifest,String credential,Session session,
+  private static JSONObject request(JSONObject manifest,java.util.Map<String,String> credentials,Session session,
                                      String method,JSONObject params,boolean hasParams)throws Exception{
     String endpoint=manifest.optString("url","");
     if(!validPublicHttps(endpoint))throw new Exception("MCP endpoint must be a public HTTPS URL.");
@@ -147,12 +164,10 @@ public final class McpClient {
       connection.setRequestProperty("Mcp-Name","Chromium");
       if(!session.protocol.isEmpty())connection.setRequestProperty("MCP-Protocol-Version",session.protocol);
       if(!session.id.isEmpty())connection.setRequestProperty("Mcp-Session-Id",session.id);
-      if(credential!=null&&!credential.isEmpty()){
-        String header=manifest.optString("authHeader","Authorization");
-        String prefix=manifest.optString("authPrefix","Bearer");
-        if(!header.matches("[A-Za-z0-9-]{1,64}")||prefix.contains("\\r")||prefix.contains("\\n"))
-          throw new Exception("Invalid MCP credential header configuration.");
-        connection.setRequestProperty(header,prefix.isEmpty()?credential:prefix+" "+credential);
+      if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet()){
+        if(!entry.getKey().matches("[A-Za-z0-9-]{1,64}")||entry.getValue()==null||entry.getValue().contains("\\r")||entry.getValue().contains("\\n"))
+          throw new Exception("Invalid MCP authentication header.");
+        connection.setRequestProperty(entry.getKey(),entry.getValue());
       }
       JSONObject body=new JSONObject().put("jsonrpc","2.0").put("method",method);
       if(!method.startsWith("notifications/"))body.put("id",IDS.getAndIncrement());
