@@ -5,12 +5,14 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.EvaluatorException;
 import org.mozilla.javascript.Scriptable;
-import org.mozilla.javascript.ScriptableObject;\nimport com.chaquo.python.Python;\nimport com.chaquo.python.android.AndroidPlatform;\nimport android.content.Context;
+import org.mozilla.javascript.ScriptableObject;
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
 
 /** Restricted JavaScript interpreter: no Java interop, filesystem, network or Android APIs. */
 public final class CodeInterpreter {
   private CodeInterpreter() {}
-  public static String runPython(Context context,String source) throws Exception {
+  public static String runPython(android.content.Context context,String source) throws Exception {
     if(source==null||source.trim().isEmpty())throw new Exception("Provide Python source.");
     if(source.length()>100000)throw new Exception("Source exceeds the 100 KB limit.");
     synchronized(CodeInterpreter.class){
