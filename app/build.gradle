@@ -20,7 +20,7 @@ android {
     }
 }
 
-dependencies { implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1' }
+dependencies {\n    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'\n    testImplementation 'junit:junit:4.13.2'\n}
 
 // Keep the base APK dependency-light. Optional integrations and voice packs are not
 // bundled as large SDK/model dependencies; they are managed as separately installable adapters.
