@@ -131,7 +131,7 @@ public class Tools {
           }
           matcher.appendTail(changed);content=changed.toString().getBytes("UTF-8");
         }
-        java.util.zip.ZipEntry copy=new java.util.zip.ZipEntry(entry.getName());copy.setTime(entry.getTime());output.putNextEntry(copy);output.write(content);output.closeEntry();input.closeEntry();
+        java.util.zip.ZipEntry copy=new java.util.zip.ZipEntry(entry.getName());if(entry.getTime()>=0)copy.setTime(entry.getTime());output.putNextEntry(copy);output.write(content);output.closeEntry();input.closeEntry();
       }
     }catch(Exception e){temp.delete();throw e;}
     if(count[0]==0){temp.delete();return "No matching text was found in the DOCX document.";}
