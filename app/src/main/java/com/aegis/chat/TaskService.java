@@ -36,7 +36,7 @@ public class TaskService extends Service {
       if(!running) { stopForeground(true);stopSelf(); }
       return START_NOT_STICKY;
     }
-    if(running){String recoveryId=intent==null?null:intent.getStringExtra("task_id");if(recoveryId!=null)new TaskScheduler(this).schedule(recoveryId,System.currentTimeMillis()+300000L);}
+    if(running){String recoveryId=intent==null?null:intent.getStringExtra("task_id");if(recoveryId!=null)try{Store recoveryStore=new Store(this);File recoveryFile=recoveryStore.safe(recoveryStore.tasks,recoveryId+".json");if(recoveryFile.isFile()){String state=new JSONObject(Store.read(recoveryFile)).optString("state");if("queued".equals(state)||"retry".equals(state)||"running".equals(state))new TaskScheduler(this).schedule(recoveryId,System.currentTimeMillis()+300000L);}}catch(Exception ignored){}}
     if(!running) {
       running=true;
       String requested=intent==null?null:intent.getStringExtra("task_id");
