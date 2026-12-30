@@ -4,9 +4,6 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaMetadataRetriever;
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
-import android.media.MediaMuxer;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.label.*;
@@ -36,10 +33,10 @@ public final class MediaAnalyzer {
 
   private static boolean isAudio(String n) {
     return n.endsWith(".mp3")||n.endsWith(".m4a")||n.endsWith(".aac")||n.endsWith(".wav")||
-      n.endsWith(".ogg")||n.endsWith(".flac")||n.endsWith(".3gp")||n.endsWith(".amr");
+      n.endsWith(".ogg")||n.endsWith(".oga")||n.endsWith(".opus")||n.endsWith(".flac")||n.endsWith(".3gp")||n.endsWith(".amr")||n.endsWith(".aiff")||n.endsWith(".aif")||n.endsWith(".caf")||n.endsWith(".m4b");
   }
   private static boolean isVideo(String n) {
-    return n.endsWith(".mp4")||n.endsWith(".mkv")||n.endsWith(".mov")||n.endsWith(".webm")||n.endsWith(".3gpp");
+    return n.endsWith(".mp4")||n.endsWith(".mkv")||n.endsWith(".mov")||n.endsWith(".webm")||n.endsWith(".3gp")||n.endsWith(".3gpp")||n.endsWith(".m4v")||n.endsWith(".avi");
   }
 
   private static String labels(Bitmap b)throws Exception {
@@ -70,42 +67,11 @@ public final class MediaAnalyzer {
     } finally { r.release(); }
     File audio=null;
     try {
-      audio=extractAudio(f);
-      if(audio!=null) out.append("\nAudio transcript (Android on-device):\n").append(AudioTranscriber.transcribe(c,audio));
-      else out.append("\nNo supported audio track was found.");
+      out.append("\nAudio transcript (Android on-device):\n").append(AudioTranscriber.transcribe(c,f));
     } catch(Exception e) {
       out.append("\nAudio transcription unavailable: ").append(e.getMessage());
-    } finally { if(audio!=null)audio.delete(); }
+    } finally { }
     return out.toString();
   }
 
-  /** Copies the compressed audio track into a temporary M4A container without re-encoding. */
-  private static File extractAudio(File source)throws Exception {
-    MediaExtractor ex=new MediaExtractor(); MediaMuxer mux=null; File out=File.createTempFile("chromium-audio-",".m4a");
-    boolean started=false,keep=false;
-    try {
-      ex.setDataSource(source.getAbsolutePath()); int track=-1; MediaFormat format=null;
-      for(int i=0;i<ex.getTrackCount();i++){
-        MediaFormat f=ex.getTrackFormat(i);String mime=f.getString(MediaFormat.KEY_MIME);
-        if(mime!=null&&mime.startsWith("audio/")){track=i;format=f;break;}
-      }
-      if(track<0){out.delete();return null;}
-      ex.selectTrack(track);
-      mux=new MediaMuxer(out.getAbsolutePath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-      int dst=mux.addTrack(format);mux.start();started=true;
-      ByteBuffer buffer=ByteBuffer.allocate(1024*1024);android.media.MediaCodec.BufferInfo info=new android.media.MediaCodec.BufferInfo();
-      long samples=0;
-      while(true){
-        buffer.clear();int size=ex.readSampleData(buffer,0);if(size<0)break;
-        info.offset=0;info.size=size;info.presentationTimeUs=ex.getSampleTime();info.flags=ex.getSampleFlags();
-        mux.writeSampleData(dst,buffer,info);ex.advance();
-        samples+=size;if(samples>200L*1024L*1024L)throw new Exception("Embedded audio exceeds 200 MiB.");
-      }
-      if(samples==0){out.delete();return null;}
-      keep=true;return out;
-    } finally {
-      if(mux!=null){if(started)try{mux.stop();}catch(Exception ignored){}mux.release();}
-      ex.release();if(!keep)out.delete();
-    }
-  }
 }
