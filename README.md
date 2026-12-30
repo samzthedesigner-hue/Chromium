@@ -49,4 +49,4 @@ Adapter manifests cannot choose a Vault credential. The user explicitly binds a 
 - Scheduled task retries use exponential backoff up to six hours between attempts and remain queued until completed or cancelled; Chromium imposes no daily task counter. Android Doze and foreground-service limits still apply.
 
 If the build job fails with runner_id 0 before any step starts, use the manual **Hosted Runner Probe** workflow. If that one-step probe also fails before allocation, the problem is GitHub hosted-runner eligibility/configuration rather than Chromium source or Gradle; check repository Actions settings, account restrictions, included Actions minutes and spending limits, then contact GitHub Support with the affected run IDs.
-- The persistent Library supports virtual folders, file moves, folder-specific browsing, rename/delete, indexed search and checksum-based duplicate cleanup. Folder metadata is stored separately from the file bytes.
+- The persistent Library supports nested virtual folders, file moves, folder-specific browsing, rename/delete, indexed search and checksum-based duplicate cleanup. Folder metadata is stored separately from the file bytes.
