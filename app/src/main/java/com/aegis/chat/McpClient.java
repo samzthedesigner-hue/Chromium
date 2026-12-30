@@ -273,7 +273,7 @@ public final class McpClient {
     }else throw new Exception("MCP parameter header value does not match its declared primitive type.");
     byte[] utf8=text.getBytes("UTF-8");
     if(utf8.length>8192)throw new Exception("MCP parameter header value exceeds the 8 KB limit.");
-    boolean unsafe=text.startsWith(" ")||text.startsWith("\\t")||text.endsWith(" ")||text.endsWith("\\t")||
+    boolean unsafe=text.startsWith(" ")||text.endsWith(" ")||(text.startsWith("=?base64?")&&text.endsWith("?="));
       (text.startsWith("=?base64?")&&text.endsWith("?="));
     for(int i=0;i<text.length();i++){char ch=text.charAt(i);if(ch<0x20||ch>0x7e){unsafe=true;break;}}
     if(!unsafe)return text;
