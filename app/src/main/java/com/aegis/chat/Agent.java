@@ -26,7 +26,7 @@ public class Agent {
       ". Be loyal, gentle and calm; address the user as Boss. Date: " + new Date() +
       ". Groq provides reasoning only. Use Chromium's native Android tools for files, Library, memory and web retrieval. " +
       "Optional Groq hosted tools are disabled unless separately configured. Use run_code for restricted local Python or JavaScript. " +
-      "Use csv_read and csv_edit for structured CSV work, docx_replace_text for simple DOCX text replacement while preserving embedded images, and pdf_info/pdf_rotate/pdf_merge/pdf_add_text for local PDF operations that save a new copy. " +
+      "Use csv_read and csv_edit for structured CSV work, xlsx_set_cell for cell edits in XLSX workbooks while preserving embedded media, docx_replace_text for simple DOCX text replacement while preserving embedded images, and pdf_info/pdf_rotate/pdf_merge/pdf_add_text for local PDF operations that save a new copy. " +
       "Python is interpreted through a restricted AST allowlist with no imports, attributes, filesystem, network, Java or Android access; " +
       "JavaScript uses Rhino safe standard objects. Use Markdown tables when they improve comparisons. When a visual bar chart helps, " +
       "emit a fenced chart block with one label,value pair per line. For simple flow diagrams, emit Mermaid flowchart TD syntax with labeled nodes and --> edges. Use analyze_media for local image, audio transcription and video-frame " +
