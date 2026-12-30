@@ -9,6 +9,20 @@ public class TaskQueue{
  public synchronized JSONObject enqueue(String title,String prompt,long runAt,String cadence)throws Exception{String cadenceValue=cadence==null?"once":cadence.trim().toLowerCase(java.util.Locale.US);if(!"once".equals(cadenceValue)&&!"daily".equals(cadenceValue)&&!"weekly".equals(cadenceValue))throw new Exception("Cadence must be once, daily or weekly.");String taskTitle=title==null?"":title.trim();String taskPrompt=prompt==null?"":prompt.trim();if(taskTitle.isEmpty()||taskTitle.length()>160)throw new Exception("Task title must contain 1–160 characters.");if(taskPrompt.isEmpty()||taskPrompt.length()>12000)throw new Exception("Task prompt must contain 1–12,000 characters.");String id=UUID.randomUUID().toString();long scheduled=Math.max(System.currentTimeMillis()+1000,runAt);JSONObject t=new JSONObject().put("id",id).put("title",taskTitle).put("prompt",taskPrompt).put("runAt",scheduled).put("cadence",cadenceValue).put("state","queued").put("created",System.currentTimeMillis()).put("attempts",0);Store.write(store.safe(store.tasks,id+".json"),t.toString(),false);new TaskScheduler(context).schedule(id,scheduled);return t;}
  public synchronized JSONArray list()throws Exception{JSONArray a=new JSONArray();File[] fs=store.tasks.listFiles();if(fs!=null)for(File f:fs)if(f.isFile()&&f.getName().endsWith(".json"))try{a.put(new JSONObject(Store.read(f)));}catch(Exception ignored){}return a;}
  public synchronized boolean remove(String id)throws Exception{File f=store.safe(store.tasks,id+".json");if(f.exists())try{JSONObject t=new JSONObject(Store.read(f)).put("state","cancelled").put("updated",System.currentTimeMillis()).put("detail","Cancelled by user");Store.write(f,t.toString(),false);}catch(Exception ignored){}new TaskScheduler(context).cancel(id);return !f.exists()||f.delete();}
+ public synchronized boolean pause(String id)throws Exception{
+  File f=store.safe(store.tasks,id+".json");if(!f.isFile())return false;
+  JSONObject task=new JSONObject(Store.read(f));String state=task.optString("state");
+  if("completed".equals(state)||"cancelled".equals(state)||"paused".equals(state))return false;
+  task.put("state","paused").put("updated",System.currentTimeMillis()).put("detail","Paused by user");
+  Store.write(f,task.toString(),false);new TaskScheduler(context).cancel(id);return true;
+ }
+ public synchronized boolean resume(String id)throws Exception{
+  File f=store.safe(store.tasks,id+".json");if(!f.isFile())return false;
+  JSONObject task=new JSONObject(Store.read(f));if(!"paused".equals(task.optString("state")))return false;
+  long at=System.currentTimeMillis()+1000L;
+  task.put("state","queued").put("runAt",at).put("updated",System.currentTimeMillis()).put("detail","Resumed by user");
+  Store.write(f,task.toString(),false);new TaskScheduler(context).schedule(id,at);return true;
+ }
  public synchronized void defer(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return;JSONObject t=new JSONObject(Store.read(f)).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).scheduleContinuation(id,runAt);}
  public synchronized int deferRetry(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return 0;JSONObject t=new JSONObject(Store.read(f));int attempts=t.optInt("attempts",0)+1;t.put("attempts",attempts).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).scheduleContinuation(id,runAt);return attempts;}
  public synchronized void checkpoint(String id,JSONArray messages)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return;JSONObject t=new JSONObject(Store.read(f)).put("messages",messages).put("updated",System.currentTimeMillis());Store.write(f,t.toString(),false);}
