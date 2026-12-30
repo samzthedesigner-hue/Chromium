@@ -58,14 +58,15 @@ public class Tools {
     return "Unknown tool.";
   }catch(Exception e){return "Tool error: "+e.getMessage();}}
   private String savePdf(File output,String outputName,String...sourceNames)throws Exception{
-    String name=outputName==null?"edited.pdf":outputName.trim();
-    if(!name.toLowerCase(java.util.Locale.US).endsWith(".pdf"))name+=".pdf";
-    File target=store.safe(store.library,name);
-    for(String source:sourceNames)if(name.equals(source))throw new Exception("Choose a different output filename; the original PDF must remain unchanged.");
-    if(target.exists()&&(confirm==null||!confirm.ask("Overwrite existing Library PDF "+name+"?")))return "User refused to overwrite the existing output PDF.";
-    try(java.io.FileInputStream input=new java.io.FileInputStream(output)){library.importFile(name,input,"application/pdf");}
-    finally{output.delete();}
-    return "Saved edited PDF to Library as "+name+". The original file was preserved.";
+    try{
+      String name=outputName==null?"edited.pdf":outputName.trim();
+      if(!name.toLowerCase(java.util.Locale.US).endsWith(".pdf"))name+=".pdf";
+      File target=store.safe(store.library,name);
+      for(String source:sourceNames)if(name.equals(source))throw new Exception("Choose a different output filename; the original PDF must remain unchanged.");
+      if(target.exists()&&(confirm==null||!confirm.ask("Overwrite existing Library PDF "+name+"?")))return "User refused to overwrite the existing output PDF.";
+      try(java.io.FileInputStream input=new java.io.FileInputStream(output)){library.importFile(name,input,"application/pdf");}
+      return "Saved edited PDF to Library as "+name+". The original file was preserved.";
+    }finally{if(output!=null)output.delete();}
   }
 
   private String csvSummary(String name,String column)throws Exception{
