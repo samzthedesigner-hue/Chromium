@@ -411,8 +411,9 @@ public final class McpClient {
   private static void closeSession(JSONObject manifest,java.util.Map<String,String> credentials,Session session){
     if(session==null||session.id.isEmpty()||CURRENT_PROTOCOL.equals(session.protocol))return;
     try{
-      URL url=new URL(manifest.optString("url"));HttpURLConnection c=(HttpURLConnection)url.openConnection();
-      c.setConnectTimeout(3000);c.setReadTimeout(3000);c.setRequestMethod("DELETE");
+      String endpoint=manifest.optString("url");if(!validPublicHttps(endpoint))return;
+      URL url=new URL(endpoint);HttpURLConnection c=(HttpURLConnection)url.openConnection();
+      c.setInstanceFollowRedirects(false);c.setConnectTimeout(3000);c.setReadTimeout(3000);c.setRequestMethod("DELETE");
       c.setRequestProperty("Mcp-Session-Id",session.id);c.setRequestProperty("MCP-Protocol-Version",session.protocol);
 
       if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet())c.setRequestProperty(entry.getKey(),entry.getValue());
