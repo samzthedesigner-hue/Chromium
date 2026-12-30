@@ -146,38 +146,17 @@ public class Tools {
     String name=args.getString("name"),find=args.getString("find"),replacement=args.optString("replace","");
     if(!name.toLowerCase(java.util.Locale.US).endsWith(".docx"))throw new Exception("Only DOCX Library files can be edited by this operation.");
     if(find.isEmpty()||find.length()>10000||replacement.length()>10000)throw new Exception("Find and replacement text must be between 1 and 10,000 characters.");
-    if(confirm==null||!confirm.ask("Replace text in "+name+"? Embedded images and other DOCX package parts will be preserved."))return "User refused the document edit.";
+    if(confirm==null||!confirm.ask("Replace text in "+name+"? Text spanning Word formatting runs will be handled; images and other package parts are preserved."))return "User refused the document edit.";
     File source=store.safe(store.library,name),temp=File.createTempFile("chromium-docx-",".docx",store.context.getCacheDir());
-    int[] count={0};
-    try(java.util.zip.ZipInputStream input=new java.util.zip.ZipInputStream(new java.io.FileInputStream(source));
-        java.util.zip.ZipOutputStream output=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(temp))){
-      java.util.zip.ZipEntry entry;
-      while((entry=input.getNextEntry())!=null){
-        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();byte[] buffer=new byte[8192];int n,total=0;
-        while((n=input.read(buffer))!=-1){total+=n;if(total>50000000)throw new Exception("A DOCX package part exceeds the 50 MB edit limit.");bytes.write(buffer,0,n);}
-        byte[] content=bytes.toByteArray();
-        if("word/document.xml".equals(entry.getName())){
-          String xml=new String(content,"UTF-8");
-          java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("(<w:t(?:\\\\s+[^>]*)?>)(.*?)(</w:t>)",java.util.regex.Pattern.DOTALL);
-          java.util.regex.Matcher matcher=pattern.matcher(xml);StringBuffer changed=new StringBuffer();
-          while(matcher.find()){
-            String decoded=matcher.group(2).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"").replace("&apos;","'");
-            int occurrences=0,at=0;while((at=decoded.indexOf(find,at))>=0){occurrences++;at+=find.length();}
-            if(occurrences>0){count[0]+=occurrences;String updated=xmlEscape(decoded.replace(find,replacement));matcher.appendReplacement(changed,java.util.regex.Matcher.quoteReplacement(matcher.group(1)+updated+matcher.group(3)));}
-            else matcher.appendReplacement(changed,java.util.regex.Matcher.quoteReplacement(matcher.group()));
-          }
-          matcher.appendTail(changed);content=changed.toString().getBytes("UTF-8");
-        }
-        java.util.zip.ZipEntry copy=new java.util.zip.ZipEntry(entry.getName());if(entry.getTime()>=0)copy.setTime(entry.getTime());output.putNextEntry(copy);output.write(content);output.closeEntry();input.closeEntry();
+    try{
+      int count=DocxEditor.replaceText(source,temp,find,replacement);
+      if(count==0)return "No matching text was found in the DOCX document.";
+      try(java.io.FileInputStream input=new java.io.FileInputStream(temp)){
+        library.importFile(name,input,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
       }
-    }catch(Exception e){temp.delete();throw e;}
-    if(count[0]==0){temp.delete();return "No matching text was found in the DOCX document.";}
-    try(java.io.FileInputStream input=new java.io.FileInputStream(temp)){library.importFile(name,input,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");}
-    finally{temp.delete();}
-    return "Replaced "+count[0]+" occurrence(s) in "+name+". Other DOCX package parts, including embedded images, were retained.";
+      return "Replaced "+count+" occurrence(s) in "+name+". Text across Word runs was handled; other DOCX package parts, including embedded images, were retained.";
+    }finally{temp.delete();}
   }
-
-  private String xmlEscape(String value){return value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
 
   private String jsonQuery(String name,String path)throws Exception{JSONObject root=new JSONObject(Store.read(store.safe(store.library,name)));Object v=root;for(String part:path.split("\\.")){if(v instanceof JSONObject)v=((JSONObject)v).get(part);else if(v instanceof JSONArray)v=((JSONArray)v).get(Integer.parseInt(part));else throw new Exception("Path does not resolve through an object or array");}return v instanceof JSONObject||v instanceof JSONArray?v.toString():String.valueOf(v);}
   private static String names(File[] fs){if(fs==null||fs.length==0)return "No files.";StringBuilder b=new StringBuilder();for(File f:fs)b.append(f.getName()).append(" ( ").append(f.length()).append(" bytes)\n");return b.toString();}
