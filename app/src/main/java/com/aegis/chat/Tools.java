@@ -43,11 +43,11 @@ public class Tools {
     String resource="",summary="";try{JSONObject args=new JSONObject(raw==null||raw.isEmpty()?"{}":raw);resource=args.optString("name",args.optString("url",args.optString("id",args.optString("title",""))));if(resource.startsWith("https://")){try{java.net.URL u=new java.net.URL(resource);resource=u.getHost();}catch(Exception ignored){resource="remote endpoint";}}java.util.Iterator<String> keys=args.keys();StringBuilder fields=new StringBuilder();while(keys.hasNext()){if(fields.length()>0)fields.append(",");fields.append(keys.next());}summary="parameter names: "+fields;}catch(Exception ignored){}
     String permission=autonomy.permission(name,taskId,project);
     boolean inherited="inherit".equals(permission);
-    if(!inherited&&"deny".equals(permission))return "Blocked by the current autonomy permission for "+name+".";
-    if(!inherited&&background&&!autonomy.backgroundAllowed(permission))return "Background action blocked by autonomy controls. Grant this tool explicit Allow or Read permission, or use an approved read-only tool.";
+    if(!inherited&&"deny".equals(permission)){if(activity!=null)activity.record(taskId,background?"background-task":"chat","tool-blocked",name,summary,"denied");return "Blocked by the current autonomy permission for "+name+"."; }
+    if(!inherited&&background&&!autonomy.backgroundAllowed(permission)){if(activity!=null)activity.record(taskId,"background-task","tool-blocked",name,summary,"denied");return "Background action blocked by autonomy controls. Grant this tool explicit Allow or Read permission, or use an approved read-only tool."; }
     Confirm previous=confirm;
     if(!inherited&&!background&&"confirm".equals(permission)){
-      if(confirm==null||!confirm.ask("Autonomy mode "+autonomy.mode()+" requires approval for "+name+"."))return "User refused the action.";
+      if(confirm==null||!confirm.ask("Autonomy mode "+autonomy.mode()+" requires approval for "+name+".")){if(activity!=null)activity.record(taskId,"chat","tool-blocked",name,summary,"denied");return "User refused the action."; }
       confirm=prompt->true;
     }else if(!inherited&&"allow".equals(permission))confirm=prompt->true;
     if(activity!=null)activity.record(taskId,background?"background-task":"chat","tool-start",name,summary,"running");
