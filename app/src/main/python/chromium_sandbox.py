@@ -1,0 +1,235 @@
+"""Restricted Python subset interpreter for Chromium.
+User source is parsed into an AST and interpreted node-by-node. It is never passed to eval/exec.
+No imports, attributes, filesystem, process, socket, Java or Android access are exposed.
+"""
+import ast
+import math
+import operator
+import statistics
+import time
+
+class _Break(Exception): pass
+class _Continue(Exception): pass
+
+class _Runner:
+    def __init__(self):
+        self.env = {}
+        self.output = []
+        self.started = time.monotonic()
+        self.steps = 0
+        self.last = None
+        self.builtins = {
+            "abs": abs, "round": round, "min": min, "max": max, "sum": sum,
+            "len": len, "sorted": sorted, "reversed": lambda x: list(reversed(x)),
+            "all": all, "any": any, "str": str, "int": int, "float": float,
+            "bool": bool, "list": list, "tuple": tuple, "dict": dict, "set": set,
+            "range": self.safe_range, "enumerate": lambda x: list(enumerate(x)),
+            "zip": lambda *x: list(zip(*x)), "divmod": divmod,
+            "sqrt": math.sqrt, "sin": math.sin, "cos": math.cos, "tan": math.tan,
+            "log": math.log, "floor": math.floor, "ceil": math.ceil,
+            "mean": statistics.mean, "median": statistics.median,
+            "stdev": statistics.stdev, "variance": statistics.variance,
+            "pi": math.pi, "e": math.e,
+        }
+        self.binary = {
+            ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+            ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
+            ast.Mod: operator.mod, ast.Pow: self.power,
+        }
+        self.compare = {
+            ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,
+            ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
+            ast.In: lambda a,b: a in b, ast.NotIn: lambda a,b: a not in b,
+            ast.Is: operator.is_, ast.IsNot: operator.is_not,
+        }
+
+    def check(self):
+        self.steps += 1
+        if self.steps > 200000:
+            raise RuntimeError("Instruction budget exceeded.")
+        if time.monotonic() - self.started > 3.0:
+            raise RuntimeError("Execution time limit exceeded (3 seconds).")
+
+    def safe_range(self, *args):
+        r = range(*args)
+        if len(r) > 100000:
+            raise ValueError("range is limited to 100,000 iterations.")
+        return r
+
+    def power(self, a, b):
+        if isinstance(b, (int, float)) and abs(b) > 1000:
+            raise ValueError("Exponent is too large.")
+        return operator.pow(a, b)
+
+    def checked(self, value):
+        if isinstance(value, int) and value.bit_length() > 4096:
+            raise ValueError("Integer result is too large.")
+        if isinstance(value, str) and len(value) > 100000:
+            raise ValueError("String result is too large.")
+        if isinstance(value, (list, tuple, set, dict)) and len(value) > 10000:
+            raise ValueError("Collection exceeds 10,000 items.")
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("Non-finite numeric result is not allowed.")
+        return value
+
+    def expression(self, node):
+        self.check()
+        if isinstance(node, ast.Constant):
+            if not isinstance(node.value, (str, int, float, bool, type(None))):
+                raise ValueError("Unsupported literal type.")
+            return self.checked(node.value)
+        if isinstance(node, ast.Name):
+            if node.id.startswith("_"):
+                raise ValueError("Private names are blocked.")
+            if node.id in self.builtins:
+                return self.builtins[node.id]
+            if node.id in self.env:
+                return self.env[node.id]
+            raise NameError("Name is not defined: " + node.id)
+        if isinstance(node, ast.List):
+            return self.checked([self.expression(x) for x in node.elts])
+        if isinstance(node, ast.Tuple):
+            return self.checked(tuple(self.expression(x) for x in node.elts))
+        if isinstance(node, ast.Set):
+            return self.checked(set(self.expression(x) for x in node.elts))
+        if isinstance(node, ast.Dict):
+            return self.checked({self.expression(k): self.expression(v) for k,v in zip(node.keys,node.values)})
+        if isinstance(node, ast.BinOp):
+            fn = self.binary.get(type(node.op))
+            if fn is None: raise ValueError("Operator is not allowed.")
+            return self.checked(fn(self.expression(node.left), self.expression(node.right)))
+        if isinstance(node, ast.UnaryOp):
+            v = self.expression(node.operand)
+            if isinstance(node.op, ast.UAdd): return self.checked(+v)
+            if isinstance(node.op, ast.USub): return self.checked(-v)
+            if isinstance(node.op, ast.Not): return not v
+            raise ValueError("Unary operator is not allowed.")
+        if isinstance(node, ast.BoolOp):
+            if isinstance(node.op, ast.And):
+                value = True
+                for item in node.values:
+                    value = self.expression(item)
+                    if not value: return value
+                return value
+            value = False
+            for item in node.values:
+                value = self.expression(item)
+                if value: return value
+            return value
+        if isinstance(node, ast.Compare):
+            left = self.expression(node.left)
+            for op, rhs_node in zip(node.ops, node.comparators):
+                fn = self.compare.get(type(op))
+                if fn is None: raise ValueError("Comparison is not allowed.")
+                right = self.expression(rhs_node)
+                if not fn(left, right): return False
+                left = right
+            return True
+        if isinstance(node, ast.IfExp):
+            return self.expression(node.body if self.expression(node.test) else node.orelse)
+        if isinstance(node, ast.Subscript):
+            return self.checked(self.expression(node.value)[self.expression(node.slice)])
+        if isinstance(node, ast.Slice):
+            return slice(self.expression(node.lower) if node.lower else None,
+                         self.expression(node.upper) if node.upper else None,
+                         self.expression(node.step) if node.step else None)
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name) or node.func.id not in self.builtins and node.func.id != "print":
+                raise ValueError("Only approved built-in functions can be called.")
+            args = [self.expression(x) for x in node.args]
+            kwargs = {}
+            for kw in node.keywords:
+                if kw.arg is None: raise ValueError("Keyword unpacking is blocked.")
+                if node.func.id != "print" or kw.arg not in ("sep", "end"):
+                    raise ValueError("This function does not accept keyword arguments.")
+                kwargs[kw.arg] = self.expression(kw.value)
+            if node.func.id == "print":
+                self.output.append(kwargs.get("sep", " ").join(str(x) for x in args) + kwargs.get("end", "\n"))
+                if sum(len(x) for x in self.output) > 50000:
+                    raise ValueError("Output limit exceeded.")
+                return None
+            return self.checked(self.builtins[node.func.id](*args, **kwargs))
+        if isinstance(node, ast.JoinedStr):
+            parts = []
+            for value in node.values:
+                if isinstance(value, ast.Constant): parts.append(str(value.value))
+                elif isinstance(value, ast.FormattedValue):
+                    v = self.expression(value.value)
+                    if value.format_spec:
+                        spec = self.expression(value.format_spec)
+                        parts.append(format(v, spec))
+                    else: parts.append(str(v))
+                else: raise ValueError("Unsupported formatted string.")
+            return self.checked("".join(parts))
+        raise ValueError("Unsupported expression: " + type(node).__name__)
+
+    def statements(self, nodes):
+        for node in nodes:
+            self.statement(node)
+
+    def statement(self, node):
+        self.check()
+        if isinstance(node, ast.Expr):
+            self.last = self.expression(node.value)
+        elif isinstance(node, ast.Assign):
+            if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
+                raise ValueError("Only simple variable assignment is supported.")
+            name = node.targets[0].id
+            if name.startswith("_"): raise ValueError("Private variable names are blocked.")
+            self.env[name] = self.checked(self.expression(node.value))
+            self.last = self.env[name]
+        elif isinstance(node, ast.AugAssign):
+            if not isinstance(node.target, ast.Name): raise ValueError("Only simple variable updates are supported.")
+            name = node.target.id
+            if name not in self.env: raise NameError(name)
+            fn = self.binary.get(type(node.op))
+            if fn is None: raise ValueError("Operator is not allowed.")
+            self.env[name] = self.checked(fn(self.env[name], self.expression(node.value)))
+            self.last = self.env[name]
+        elif isinstance(node, ast.If):
+            self.statements(node.body if self.expression(node.test) else node.orelse)
+        elif isinstance(node, ast.For):
+            if not isinstance(node.target, ast.Name): raise ValueError("Only simple loop variables are supported.")
+            iterable = self.expression(node.iter)
+            if not hasattr(iterable, "__iter__") or len(iterable) > 100000:
+                raise ValueError("Loop source must be a bounded iterable.")
+            broke = False
+            for value in iterable:
+                self.check(); self.env[node.target.id] = value
+                try: self.statements(node.body)
+                except _Continue: continue
+                except _Break: broke = True; break
+            if not broke: self.statements(node.orelse)
+        elif isinstance(node, ast.While):
+            loops = 0
+            while self.expression(node.test):
+                self.check(); loops += 1
+                if loops > 100000: raise RuntimeError("Loop iteration limit exceeded.")
+                try: self.statements(node.body)
+                except _Continue: continue
+                except _Break: break
+            else: self.statements(node.orelse)
+        elif isinstance(node, ast.Break): raise _Break()
+        elif isinstance(node, ast.Continue): raise _Continue()
+        elif isinstance(node, ast.Pass): return
+        elif isinstance(node, ast.Assert):
+            if not self.expression(node.test):
+                raise AssertionError(str(self.expression(node.msg)) if node.msg else "Assertion failed.")
+        else:
+            raise ValueError("Unsupported statement: " + type(node).__name__)
+
+def run(source):
+    if not isinstance(source, str) or not source.strip():
+        return "Provide Python source code."
+    if len(source) > 100000:
+        return "Source exceeds the 100 KB limit."
+    try:
+        tree = ast.parse(source, mode="exec")
+        runner = _Runner()
+        runner.statements(tree.body)
+        output = "".join(runner.output)
+        if output:
+            return output[:50000]
+        return "" if runner.last is None else str(runner.last)[:50000]
+    except Exception as exc:
+        return "Python sandbox error: " + str(exc)
