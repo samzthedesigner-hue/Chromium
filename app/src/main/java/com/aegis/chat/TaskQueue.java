@@ -21,7 +21,7 @@ public class TaskQueue{
   JSONObject task=new JSONObject(Store.read(f));if(!"paused".equals(task.optString("state")))return false;
   long at=System.currentTimeMillis()+1000L;
   task.put("state","queued").put("runAt",at).put("updated",System.currentTimeMillis()).put("detail","Resumed by user");
-  Store.write(f,task.toString(),false);new TaskScheduler(context).schedule(id,at);return true;
+  Store.write(f,task.toString(),false);new TaskScheduler(context).scheduleContinuation(id,at);return true;
  }
  public synchronized void defer(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return;JSONObject t=new JSONObject(Store.read(f)).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).scheduleContinuation(id,runAt);}
  public synchronized int deferRetry(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return 0;JSONObject t=new JSONObject(Store.read(f));int attempts=t.optInt("attempts",0)+1;t.put("attempts",attempts).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).scheduleContinuation(id,runAt);return attempts;}
