@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
   choices.add("Bind / change Vault credential");
   choices.add(enabled?"Disable plugin":"Enable plugin");
   choices.add("Update plugin");
-  if(mcp){choices.add("Manage tool permissions");choices.add("Refresh MCP tools");}else choices.add("Manage action permissions");
+  if(mcp){choices.add("Manage tool permissions");choices.add("Test connection / refresh tools");}else choices.add("Manage action permissions");
   choices.add("Remove plugin");
   new AlertDialog.Builder(this).setTitle(adapter.optString("name",id)).setMessage(details.toString()).setItems(choices.toArray(new String[0]),(d,w)->{
     if(w==0)bindAdapterCredential(id);
