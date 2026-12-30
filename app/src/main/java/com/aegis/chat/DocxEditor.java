@@ -35,12 +35,13 @@ public final class DocxEditor {
     if(find==null||find.isEmpty()||find.length()>10000||replacement==null||replacement.length()>10000)
       throw new Exception("Find and replacement text must be within the 1–10,000 character limits.");
     if(source.length()>100000000L)throw new Exception("DOCX source exceeds the 100 MB processing limit.");
-    int total=0;long expanded=0;boolean documentSeen=false;
+    int total=0,entryCount=0;long expanded=0;boolean documentSeen=false;
     try(ZipInputStream input=new ZipInputStream(new FileInputStream(source));
         ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(output))){
       ZipEntry entry;
       while((entry=input.getNextEntry())!=null){
-        byte[] bytes=readEntry(input,50_000_000);
+        if(++entryCount>10000)throw new Exception("DOCX package contains too many entries.");
+        byte[] bytes=readEntry(input,isWordTextPart(entry.getName())?12_000_000:50_000_000);
         expanded+=bytes.length;if(expanded>150_000_000L)throw new Exception("Expanded DOCX package exceeds the 150 MB processing limit.");
         if("word/document.xml".equals(entry.getName()))documentSeen=true;
         if(isWordTextPart(entry.getName())){
@@ -65,7 +66,7 @@ public final class DocxEditor {
     ByteArrayOutputStream output=new ByteArrayOutputStream();
     byte[] buffer=new byte[8192];int n,total=0;
     while((n=input.read(buffer))!=-1){
-      total+=n;if(total>max)throw new Exception("A DOCX package part exceeds the 50 MB processing limit.");
+      total+=n;if(total>max)throw new Exception("A DOCX package part exceeds its processing size limit.");
       output.write(buffer,0,n);
     }
     return output.toByteArray();
