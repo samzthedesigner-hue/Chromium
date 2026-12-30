@@ -40,8 +40,8 @@ public final class PdfEditor {
     if(turn!=90&&turn!=180&&turn!=270)throw new Exception("Rotation must be 90, 180 or 270 degrees.");
     File output=File.createTempFile("chromium-pdf-rotated-",".pdf",context.getCacheDir());
     try(PDDocument doc=PDDocument.load(source)){
-      if(pageIndex<0){for(int i=0;i<doc.getNumberOfPages();i++)rotatePage(doc.getPage(i),turn);}
-      else{if(pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF.");rotatePage(doc.getPage(pageIndex),turn);}
+      if(pageIndex==-1){for(int i=0;i<doc.getNumberOfPages();i++)rotatePage(doc.getPage(i),turn);}
+      else{if(pageIndex<0||pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF; use -1 for all pages.");rotatePage(doc.getPage(pageIndex),turn);}
       doc.save(output);return output;
     }catch(Exception e){output.delete();throw e;}
   }
