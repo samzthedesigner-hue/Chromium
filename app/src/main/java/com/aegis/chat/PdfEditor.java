@@ -48,9 +48,9 @@ public final class PdfEditor {
     String[] pages=extractTextPages(context,source,maxPages);
     StringBuilder out=new StringBuilder();
     for(int i=0;i<pages.length;i++)if(!pages[i].isEmpty()){
-      if(out.length()>0)out.append("\\n");
-      out.append("--- Page ").append(i+1).append(" ---\\n").append(pages[i]);
-      if(out.length()>100000)return out.substring(0,100000)+"\\n[Text extraction truncated]";
+      if(out.length()>0)out.append("\n");
+      out.append("--- Page ").append(i+1).append(" ---\n").append(pages[i]);
+      if(out.length()>100000)return out.substring(0,100000)+"\n[Text extraction truncated]";
     }
     return out.toString();
   }
@@ -107,7 +107,7 @@ public final class PdfEditor {
       try(PDPageContentStream stream=new PDPageContentStream(doc,page,PDPageContentStream.AppendMode.APPEND,true,true)){
         stream.beginText();stream.setFont(PDType1Font.HELVETICA,size);
         stream.newLineAtOffset(x,box.getHeight()-y);
-        String[] lines=text.split("\\n",-1);
+        String[] lines=text.split("\n",-1);
         for(int i=0;i<lines.length;i++){stream.showText(lines[i]);if(i+1<lines.length)stream.newLineAtOffset(0,-size*1.35f);}
         stream.endText();
       }
