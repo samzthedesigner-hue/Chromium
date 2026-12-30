@@ -63,7 +63,7 @@ public final class ImageSearch {
       String ext=type.contains("png")?".png":type.contains("webp")?".webp":type.contains("gif")?".gif":".jpg";
       String safe=title==null?"commons-image":title.replaceAll("[^A-Za-z0-9._-]","_");
       if(safe.length()>48)safe=safe.substring(0,48);
-      String name=safe+"-"+System.currentTimeMillis()+ext;
+      String name=safe+"-"+urlHash(imageUrl).substring(0,12)+ext;
       try{
         library.importFile(name,new ByteArrayInputStream(bytes.toByteArray()),type);
         String attribution="Title: "+title+"\nSource: "+source+"\nLicense: "+licence+"\nArtist: "+(artist==null?"":artist)+"\nImported: "+System.currentTimeMillis()+"\n";
@@ -71,6 +71,11 @@ public final class ImageSearch {
       }catch(Exception failure){try{library.delete(name);}catch(Exception ignored){}throw failure;}
       return "Saved "+name+" and its attribution record to Chromium Library.";
     }finally{c.disconnect();}
+  }
+
+  private static String urlHash(String value)throws Exception{
+    byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8"));
+    StringBuilder out=new StringBuilder();for(byte b:digest)out.append(String.format(java.util.Locale.US,"%02x",b&0xff));return out.toString();
   }
 
   private static JSONObject getJson(String address)throws Exception{
