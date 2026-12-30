@@ -25,16 +25,24 @@ public class LibraryStore{
 }
 private String xlsx(File f)throws Exception{
   StringBuilder out=new StringBuilder();java.util.ArrayList<String> shared=new java.util.ArrayList<>();
+  String sharedXml=zipEntry(f,"xl/sharedStrings.xml",10*1024*1024);
+  if(sharedXml!=null){Matcher item=Pattern.compile("<si[^>]*>(.*?)</si>",Pattern.DOTALL).matcher(sharedXml);while(item.find()){StringBuilder value=new StringBuilder();Matcher part=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(item.group(1));while(part.find())value.append(decodeXml(part.group(1)));shared.add(value.toString());}}
   try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null){
-    String name=e.getName();if(!"xl/sharedStrings.xml".equals(name)&&!name.matches("xl/worksheets/sheet[0-9]+\\\\.xml"))continue;
-    String xml=readZipEntry(z,buf,5*1024*1024);
-    if("xl/sharedStrings.xml".equals(name)){Matcher m=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(xml);while(m.find())shared.add(decodeXml(m.group(1)));}
-    else {Matcher cell=Pattern.compile("<c[^>]*?(?:t=\\"([^\\"]+)\\")?[^>]*>(.*?)</c>",Pattern.DOTALL).matcher(xml);while(cell.find()){
-      String body=cell.group(2);Matcher value=Pattern.compile("<v[^>]*>(.*?)</v>",Pattern.DOTALL).matcher(body);if(value.find()){String v=value.group(1);if("s".equals(cell.group(1))){try{v=shared.get(Integer.parseInt(v));}catch(Exception ignored){}}out.append(decodeXml(v)).append(' ');}
+    String name=e.getName();if(!name.matches("xl/worksheets/sheet[0-9]+\\\\.xml"))continue;
+    String xml=readZipEntry(z,buf,10*1024*1024);
+    Matcher cell=Pattern.compile("<c([^>]*)>(.*?)</c>",Pattern.DOTALL).matcher(xml);
+    while(cell.find()){
+      String attrs=cell.group(1),body=cell.group(2);
+      Matcher value=Pattern.compile("<v[^>]*>(.*?)</v>",Pattern.DOTALL).matcher(body);
+      if(value.find()){String v=value.group(1);if(attrs.matches("(?s).*\\\\bt=\\"s\\".*")){try{v=shared.get(Integer.parseInt(v));}catch(Exception ignored){}}out.append(decodeXml(v)).append(' ');}
       Matcher inline=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(body);while(inline.find())out.append(decodeXml(inline.group(1))).append(' ');
-    }}
+    }
     if(out.length()>1000000)break;
   }}return out.toString().trim();
+}
+private String zipEntry(File file,String target,int max)throws Exception{
+  try(ZipInputStream z=new ZipInputStream(new FileInputStream(file))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null)if(target.equals(e.getName()))return readZipEntry(z,buf,max);}
+  return null;
 }
 private String pptx(File f)throws Exception{
   StringBuilder out=new StringBuilder();try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null){if(!e.getName().matches("ppt/slides/slide[0-9]+\\\\.xml"))continue;String xml=readZipEntry(z,buf,5*1024*1024);Matcher m=Pattern.compile("<a:t[^>]*>(.*?)</a:t>",Pattern.DOTALL).matcher(xml);while(m.find())out.append(decodeXml(m.group(1))).append(' ');if(out.length()>1000000)break;}}return out.toString().trim();
