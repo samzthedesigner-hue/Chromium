@@ -66,7 +66,7 @@ public final class XlsxEditor {
       int max=cells.isEmpty()?-1:cells.lastKey();for(int col=0;col<=max;col++)row.put(cells.containsKey(col)?cells.get(col):"");
       rows.put(row);rowCount++;
     }
-    return rows.toString(2)+(rowCount>=200?"\\n[Showing first 200 rows and 40 columns.]":"");
+    return rows.toString(2)+(rowCount>=200?"\n[Showing first 200 rows and 40 columns.]":"");
   }
 
   private static int columnNumber(String ref){
