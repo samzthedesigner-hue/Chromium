@@ -70,7 +70,6 @@ public final class TaskWorker extends Worker {
       String result=agent.runTask(preferences.get(),store,tools,history,this::notifyProgress,
         resume,messages->queue.checkpoint(id,messages));
       activeAgent=null;
-      activeTaskId=null;
       if(isStopped()||stopHandled)return Result.success();
       if(!taskFile.isFile())return Result.success();
       if("Stopped.".equals(result)){
@@ -93,8 +92,8 @@ public final class TaskWorker extends Worker {
       return Result.success();
     }catch(Exception error){
       activeAgent=null;
-      activeTaskId=null;
       if(stopHandled||isStopped())return Result.success();
+      activeTaskId=null;
       try{
         Store store=new Store(getApplicationContext());
         TaskQueue queue=new TaskQueue(getApplicationContext(),store,false);
