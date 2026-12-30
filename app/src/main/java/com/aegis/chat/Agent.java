@@ -44,7 +44,7 @@ public class Agent {
   /** Resumable long-running task execution. Tool-call messages are checkpointed between operations. */
   public String runTask(SharedPreferences p, Store s, Tools tools, JSONArray history, Listener listener,
                         JSONArray resumeMessages, Checkpoint checkpoint) throws Exception {
-    return runInternal(p,s,tools,history,listener,resumeMessages,checkpoint,32);
+    return runInternal(p,s,tools,history,listener,resumeMessages,checkpoint,24);
   }
 
   private String runInternal(SharedPreferences p, Store s, Tools tools, JSONArray history, Listener listener,
@@ -112,7 +112,7 @@ public class Agent {
         JSONObject fn=call.getJSONObject("function");
         listener.status("Using native tool: "+fn.optString("name"));
         String result=tools.run(fn.getString("name"),fn.optString("arguments"));
-        if(result.length()>10000)result=result.substring(0,10000)+"\n[tool output truncated to keep task context bounded]";
+        if(result.length()>6000)result=result.substring(0,6000)+"\n[tool output truncated to keep task context bounded]";
         response.put("content",result);
         if(checkpoint!=null) checkpoint.save(new JSONArray(msgs.toString()));
       }
