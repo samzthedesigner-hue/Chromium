@@ -67,7 +67,7 @@ public final class TaskWorker extends Worker {
       SharedPreferencesProvider preferences=new SharedPreferencesProvider(getApplicationContext());
       JSONArray history=new JSONArray().put(new JSONObject().put("role","user").put("content",task.optString("prompt")));
       JSONArray resume=task.optJSONArray("messages");
-      Tools tools=new Tools(store,what->false,true);
+      Tools tools=new Tools(store,what->false,true,id,task.optString("project",""));
       String result=agent.runTask(preferences.get(),store,tools,history,this::notifyProgress,
         resume,messages->queue.checkpoint(id,messages));
       activeAgent=null;
@@ -141,6 +141,7 @@ public final class TaskWorker extends Worker {
   }
 
   private void notifyProgress(String message){
+    try{new ActivityLog(new Store(getApplicationContext())).record(activeTaskId,"background-task","task-progress","",message,"running");}catch(Exception ignored){}
     NotificationManager manager=(NotificationManager)getApplicationContext().getSystemService(Context.NOTIFICATION_SERVICE);
     if(manager!=null)manager.notify(NOTIFICATION_ID,notification(message,true));
   }
