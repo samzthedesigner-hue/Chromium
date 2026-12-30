@@ -25,6 +25,9 @@ public class Tools {
   }
   public String run(String name,String raw){try{JSONObject a=new JSONObject(raw==null||raw.isEmpty()?"{}":raw);
     if(name.equals("remember")){memory.remember(a.getString("fact"),"agent");return "Saved to persistent memory.";}
+    if(name.equals("memory_list"))return memory.list().toString(2);
+    if(name.equals("memory_forget")){String id=a.getString("id");boolean found=false;JSONArray facts=memory.list();for(int i=0;i<facts.length();i++)if(id.equals(facts.getJSONObject(i).optString("id")))found=true;if(!found)return "Memory item not found.";memory.forget(id);return "Removed the requested persistent memory item.";}
+    if(name.equals("memory_consolidate"))return "Removed "+memory.consolidate()+" duplicate memory fact(s).";
     if(name.equals("list_files")){return names(store.files.listFiles());}
     if(name.equals("list_library")){return names(library.list());}
     if(name.equals("library_duplicates"))return library.duplicateGroups().toString(2);
