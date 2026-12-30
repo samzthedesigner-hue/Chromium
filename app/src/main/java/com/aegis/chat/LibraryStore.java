@@ -79,7 +79,7 @@ public class LibraryStore{
  }
  public synchronized int removeDuplicates()throws Exception{
   JSONArray groups=duplicateGroups();int removed=0;
-  for(int i=0;i<groups.length();i++){JSONArray files=groups.getJSONObject(i).getJSONArray("files");for(int j=1;j<files.length();j++)if(delete(files.getString(j)))removed++;}
+  for(int i=0;i<groups.length();i++){JSONArray files=groups.getJSONObject(i).getJSONArray("files");for(int j=1;j<files.length();j++){String name=files.getString(j);if(store.safe(store.library,name).exists()&&delete(name))removed++;}}
   return removed;
  }
  private String extractIndex(File f)throws Exception{
