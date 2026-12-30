@@ -168,7 +168,7 @@ public class ChromiumCoreInstrumentedTest {
     Context context=ApplicationProvider.getApplicationContext();
     Store store=new Store(context);
     PluginManager manager=new PluginManager(context,store);
-    File file=store.safe(store.plugins,"chromium-smoke-adapter.json");
+    File file=store.safe(store.plugins,"chromium_smoke_adapter.json");
     try {
       org.json.JSONObject action=new org.json.JSONObject()
         .put("name","list_items").put("description","List smoke items")
