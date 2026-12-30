@@ -197,6 +197,38 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void digitalPdfTextIsExtractedAndIndexed() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    File source=File.createTempFile("chromium-digital-pdf-",".pdf",context.getCacheDir());
+    String name="chromium-digital-pdf-"+System.currentTimeMillis()+".pdf";
+    LibraryStore library=new LibraryStore(new Store(context));
+    try {
+      try(PDDocument document=new PDDocument()){
+        PDPage page=new PDPage();
+        document.addPage(page);
+        try(com.tom_roush.pdfbox.pdmodel.PDPageContentStream stream=
+              new com.tom_roush.pdfbox.pdmodel.PDPageContentStream(document,page)){
+          stream.beginText();
+          stream.setFont(com.tom_roush.pdfbox.pdmodel.font.PDType1Font.HELVETICA,12);
+          stream.newLineAtOffset(72,700);
+          stream.showText("Chromium selectable PDF text smoke");
+          stream.endText();
+        }
+        document.save(source);
+      }
+      String extracted=PdfEditor.extractText(context,source,10);
+      assertTrue(extracted.contains("Chromium selectable PDF text smoke"));
+      try(java.io.FileInputStream input=new java.io.FileInputStream(source)){
+        library.importFile(name,input,"application/pdf");
+      }
+      assertTrue(library.readText(name).contains("Chromium selectable PDF text smoke"));
+      assertTrue(OcrProcessor.extract(context,source).contains("Chromium selectable PDF text smoke"));
+    } finally {
+      source.delete();
+      library.delete(name);
+    }
+  }
+
   @Test public void pdfRotationPreservesPageAndWritesNewCopy() throws Exception {
     Context context=ApplicationProvider.getApplicationContext();
     File source=File.createTempFile("chromium-pdf-source-",".pdf",context.getCacheDir());
