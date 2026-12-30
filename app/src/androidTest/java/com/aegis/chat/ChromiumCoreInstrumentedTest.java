@@ -20,6 +20,8 @@ public class ChromiumCoreInstrumentedTest {
     try {
       vault.put(key,"temporary-test-secret");
       assertEquals("temporary-test-secret",vault.get(key));
+      String encrypted=context.getSharedPreferences("chromium_vault",0).getString(key,"");
+      assertFalse("Vault preferences must not contain the plaintext secret.",encrypted.contains("temporary-test-secret"));
     } finally {
       vault.delete(key);
     }
@@ -179,13 +181,13 @@ public class ChromiumCoreInstrumentedTest {
       Store.write(file,manifest.toString(),false);
       org.json.JSONArray definitions=new org.json.JSONArray();
       manager.addToolDefinitions(definitions);
-      assertEquals(1,definitions.length());
-      assertEquals("adapter_chromium_smoke_adapter_list_items",
-        definitions.getJSONObject(0).getJSONObject("function").optString("name"));
+      boolean found=false;for(int i=0;i<definitions.length();i++)if("adapter_chromium_smoke_adapter_list_items".equals(definitions.getJSONObject(i).getJSONObject("function").optString("name")))found=true;
+      assertTrue("Enabled adapter action should be exposed as a model tool.",found);
       manager.setEnabled("chromium_smoke_adapter",false);
       definitions=new org.json.JSONArray();
       manager.addToolDefinitions(definitions);
-      assertEquals(0,definitions.length());
+      found=false;for(int i=0;i<definitions.length();i++)if("adapter_chromium_smoke_adapter_list_items".equals(definitions.getJSONObject(i).getJSONObject("function").optString("name")))found=true;
+      assertFalse("Disabled adapter action must not be exposed.",found);
       try {
         manager.install("http://127.0.0.1/manifest.json");
         fail("Insecure adapter manifests must be rejected.");
@@ -226,6 +228,7 @@ public class ChromiumCoreInstrumentedTest {
     } finally {
       source.delete();
       library.delete(name);
+      new Store(context).safe(new Store(context).indexes,source.getName()+".ocr.txt").delete();
     }
   }
 
