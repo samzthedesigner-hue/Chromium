@@ -131,8 +131,13 @@ public final class TaskWorker extends Worker {
       manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Chromium tasks",NotificationManager.IMPORTANCE_LOW));
     Notification.Builder builder=Build.VERSION.SDK_INT>=26
       ?new Notification.Builder(context,CHANNEL):new Notification.Builder(context);
+    android.content.Intent open=new android.content.Intent(context,MainActivity.class)
+      .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    android.app.PendingIntent tap=android.app.PendingIntent.getActivity(context,0,open,
+      android.app.PendingIntent.FLAG_UPDATE_CURRENT|android.app.PendingIntent.FLAG_IMMUTABLE);
     return builder.setContentTitle("Chromium").setContentText(message)
-      .setSmallIcon(android.R.drawable.stat_notify_sync).setOngoing(ongoing).build();
+      .setSmallIcon(android.R.drawable.stat_notify_sync).setContentIntent(tap)
+      .setAutoCancel(!ongoing).setOngoing(ongoing).build();
   }
 
   private void notifyProgress(String message){
