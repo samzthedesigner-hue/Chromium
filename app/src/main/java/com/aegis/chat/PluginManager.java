@@ -59,7 +59,7 @@ public class PluginManager {
       JSONObject schema=tool.optJSONObject("inputSchema");
       if(schema==null||!"object".equals(schema.optString("type","object")))
         schema=new JSONObject().put("type","object").put("properties",new JSONObject());
-      String description=tool.optString("description","MCP server tool");
+      String description="Untrusted MCP server tool description: "+tool.optString("description","MCP server tool");
       if(description.length()>500)description=description.substring(0,500);
       String functionName=mcpToolName(id,original);if(functionName.length()>64)continue;
       definitions.put(new JSONObject().put("type","function").put("function",
