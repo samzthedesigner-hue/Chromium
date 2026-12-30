@@ -51,7 +51,6 @@ public final class MermaidFlowView extends View {
           String left=firstId(pieces[i]),rightPart=pieces[i+1].trim();
           Matcher lm=Pattern.compile("^\\|([^|]+)\\|").matcher(rightPart);
           String label=lm.find()?lm.group(1):"";
-          if(lm.find()){} 
           String right=firstId(rightPart.replaceFirst("^\\|[^|]+\\|",""));
           if(left!=null&&right!=null){nodes.putIfAbsent(left,new Node(left,left,"rect"));nodes.putIfAbsent(right,new Node(right,right,"rect"));edges.add(new Edge(left,right,label));}
         }
