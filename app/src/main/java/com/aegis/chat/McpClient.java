@@ -95,9 +95,23 @@ public final class McpClient {
   public static String callTool(JSONObject manifest,java.util.Map<String,String> credentials,String toolName,JSONObject arguments)throws Exception{
     Session session=initialize(manifest,credentials);
     try{
-      JSONObject params=new JSONObject().put("name",toolName).put("arguments",arguments==null?new JSONObject():arguments);
-      if(CURRENT_PROTOCOL.equals(session.protocol))params.put("_meta",metadata(session.protocol));
-      JSONObject result=request(manifest,credentials,session,"tools/call",params,true);
+      JSONObject callArguments=arguments==null?new JSONObject():arguments;
+      JSONObject params=new JSONObject().put("name",toolName).put("arguments",callArguments);
+      java.util.HashMap<String,String> callHeaders=new java.util.HashMap<>();
+      if(credentials!=null)callHeaders.putAll(credentials);
+      if(CURRENT_PROTOCOL.equals(session.protocol)){
+        params.put("_meta",metadata(session.protocol));
+        JSONObject schema=findToolSchema(manifest,toolName);
+        if(schema!=null){
+          java.util.Map<String,String> routed=parameterHeaders(schema,callArguments);
+          for(java.util.Map.Entry<String,String> header:routed.entrySet()){
+            for(String existing:callHeaders.keySet())if(existing.equalsIgnoreCase(header.getKey()))
+              throw new Exception("An MCP parameter header conflicts with a Vault credential header: "+header.getKey());
+            callHeaders.put(header.getKey(),header.getValue());
+          }
+        }
+      }
+      JSONObject result=request(manifest,callHeaders,session,"tools/call",params,true);
       if("input_required".equals(result.optString("resultType")))throw new Exception("This MCP tool requires an interactive multi-round-trip input exchange that Chromium does not yet support. Ask the user to provide the missing values through the tool's normal arguments or use another tool.");
       if(result.optBoolean("isError",false))throw new Exception(renderContent(result.optJSONArray("content")));
       JSONObject structured=result.optJSONObject("structuredContent");
@@ -178,6 +192,73 @@ public final class McpClient {
   }
 
 
+
+
+  private static JSONObject findToolSchema(JSONObject manifest,String name){
+    JSONArray tools=manifest.optJSONArray("tools");if(tools==null)return null;
+    for(int i=0;i<tools.length();i++){
+      JSONObject tool=tools.optJSONObject(i);
+      if(tool!=null&&name.equals(tool.optString("name")))return tool.optJSONObject("inputSchema");
+    }
+    return null;
+  }
+
+  /** Builds 2026 MCP x-mcp-header transport headers from the cached tool schema. */
+  public static java.util.Map<String,String> parameterHeaders(JSONObject schema,JSONObject arguments)throws Exception{
+    java.util.LinkedHashMap<String,String> result=new java.util.LinkedHashMap<>();
+    collectParameterHeaders(schema,arguments==null?new JSONObject():arguments,result);
+    return result;
+  }
+
+  private static void collectParameterHeaders(JSONObject schema,JSONObject arguments,java.util.Map<String,String> result)throws Exception{
+    if(schema==null||arguments==null)return;
+    JSONObject properties=schema.optJSONObject("properties");if(properties==null)return;
+    java.util.Iterator<String> keys=properties.keys();
+    while(keys.hasNext()){
+      String propertyName=keys.next();JSONObject property=properties.optJSONObject(propertyName);
+      if(property==null||!arguments.has(propertyName)||arguments.isNull(propertyName))continue;
+      Object value=arguments.opt(propertyName);String declaredType=property.optString("type","");
+      String headerName=property.optString("x-mcp-header","").trim();
+      if(!headerName.isEmpty()){
+        if(!headerName.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid x-mcp-header name in the MCP tool schema.");
+        if(!"string".equals(declaredType)&&!"integer".equals(declaredType)&&!"boolean".equals(declaredType))
+          throw new Exception("MCP x-mcp-header is supported only for string, integer and boolean parameters.");
+        String encoded=encodeParameterHeaderValue(value,declaredType);
+        String key="Mcp-Param-"+headerName,previous=null;
+        for(java.util.Map.Entry<String,String> entry:result.entrySet())if(entry.getKey().equalsIgnoreCase(key))previous=entry.getValue();
+        if(previous!=null&&!previous.equals(encoded))throw new Exception("Multiple MCP parameters map to the same HTTP header: "+key);
+        result.put(key,encoded);
+      }else if("object".equals(declaredType)&&value instanceof JSONObject){
+        collectParameterHeaders(property,(JSONObject)value,result);
+      }else if("array".equals(declaredType)&&value instanceof JSONArray){
+        JSONObject items=property.optJSONObject("items");
+        if(items!=null&&"object".equals(items.optString("type"))){
+          JSONArray values=(JSONArray)value;
+          for(int i=0;i<values.length();i++)if(values.opt(i) instanceof JSONObject)collectParameterHeaders(items,values.getJSONObject(i),result);
+        }
+      }
+    }
+  }
+
+  public static String encodeParameterHeaderValue(Object value,String declaredType)throws Exception{
+    if(value==null||value==JSONObject.NULL)throw new Exception("MCP parameter header value is missing.");
+    String text;
+    if("string".equals(declaredType)&&value instanceof String)text=(String)value;
+    else if("boolean".equals(declaredType)&&value instanceof Boolean)text=((Boolean)value)?"true":"false";
+    else if("integer".equals(declaredType)&&value instanceof Number){
+      java.math.BigDecimal number=new java.math.BigDecimal(value.toString()).stripTrailingZeros();
+      java.math.BigDecimal safe=new java.math.BigDecimal("9007199254740991");
+      if(number.scale()>0||number.abs().compareTo(safe)>0)throw new Exception("MCP integer header values must be safe JavaScript integers.");
+      text=number.toPlainString();
+    }else throw new Exception("MCP parameter header value does not match its declared primitive type.");
+    byte[] utf8=text.getBytes("UTF-8");
+    if(utf8.length>8192)throw new Exception("MCP parameter header value exceeds the 8 KB limit.");
+    boolean unsafe=text.startsWith(" ")||text.startsWith("\\t")||text.endsWith(" ")||text.endsWith("\\t")||
+      (text.startsWith("=?base64?")&&text.endsWith("?="));
+    for(int i=0;i<text.length();i++){char ch=text.charAt(i);if(ch<0x20||ch>0x7e){unsafe=true;break;}}
+    if(!unsafe)return text;
+    return "=?base64?"+android.util.Base64.encodeToString(utf8,android.util.Base64.NO_WRAP)+"?=";
+  }
 
   /** Reduces remote JSON Schema to the portable subset accepted by Groq function tools. */
   public static JSONObject modelSchema(JSONObject input)throws Exception{
@@ -309,7 +390,7 @@ public final class McpClient {
       if(!session.protocol.isEmpty())connection.setRequestProperty("MCP-Protocol-Version",session.protocol);
       if(!session.id.isEmpty())connection.setRequestProperty("Mcp-Session-Id",session.id);
       if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet()){
-        if(!isSafeCredentialHeader(entry.getKey())||entry.getValue()==null||entry.getValue().length()>8192||entry.getValue().indexOf('\r')>=0||entry.getValue().indexOf('\n')>=0)
+        if(!isSafeCredentialHeader(entry.getKey())&&!(CURRENT_PROTOCOL.equals(session.protocol)&&"tools/call".equals(method)&&entry.getKey().matches("(?i)Mcp-Param-[A-Za-z0-9-]{1,64}"))||entry.getValue()==null||entry.getValue().length()>8192||entry.getValue().indexOf('\r')>=0||entry.getValue().indexOf('\n')>=0)
           throw new Exception("Invalid MCP authentication header.");
         connection.setRequestProperty(entry.getKey(),entry.getValue());
       }
