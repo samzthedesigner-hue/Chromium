@@ -232,7 +232,7 @@ public class PluginManager {
           JSONObject permissions=manifest.optJSONObject("permissions");
           if(permissions!=null&&permissions.has(tool.optString("name")))return permissions.optString(tool.optString("name"));
           JSONObject annotations=tool.optJSONObject("annotations");
-          return annotations!=null&&annotations.optBoolean("readOnlyHint",false)&&!annotations.optBoolean("destructiveHint",false)?"read":"confirm";
+          return "confirm";
         }
       }
     }
