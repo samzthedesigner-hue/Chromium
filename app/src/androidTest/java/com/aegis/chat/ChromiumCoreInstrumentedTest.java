@@ -66,6 +66,89 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void queueRejectsInvalidTaskDefinitions() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    TaskQueue queue=new TaskQueue(context,new Store(context),false);
+    try {
+      queue.enqueue("","A prompt",System.currentTimeMillis()+3600000L,"once");
+      fail("Empty task title should be rejected.");
+    } catch(Exception expected) {
+      assertTrue(expected.getMessage().contains("title"));
+    }
+    try {
+      queue.enqueue("Valid title","A prompt",System.currentTimeMillis()+3600000L,"hourly");
+      fail("Unsupported cadence should be rejected.");
+    } catch(Exception expected) {
+      assertTrue(expected.getMessage().contains("Cadence"));
+    }
+  }
+
+  @Test public void scheduledTasksUsePersistentWorkManagerRequests() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    TaskQueue queue=new TaskQueue(context,new Store(context),false);
+    org.json.JSONObject task=queue.enqueue("WorkManager smoke","Do not execute this scheduled smoke task.",System.currentTimeMillis()+3600000L,"once");
+    String id=task.getString("id");
+    try {
+      java.util.List<androidx.work.WorkInfo> work=androidx.work.WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWork("chromium_task_"+id).get(10,java.util.concurrent.TimeUnit.SECONDS);
+      assertFalse("A persistent worker request should be registered.",work.isEmpty());
+      assertEquals(androidx.work.WorkInfo.State.ENQUEUED,work.get(0).getState());
+    } finally {
+      assertTrue(queue.remove(id));
+    }
+  }
+
+  @Test public void memoryFactsPersistAndDeduplicateWithoutSecrets() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    MemoryStore memory=new MemoryStore(new Store(context));
+    String fact="chromium memory smoke "+java.util.UUID.randomUUID();
+    String id=null;
+    try {
+      memory.remember(fact,"instrumented-test");
+      memory.remember(fact.toUpperCase(java.util.Locale.US)+"!","instrumented-test");
+      org.json.JSONArray all=memory.list();
+      int count=0;
+      for(int i=0;i<all.length();i++)if(all.getJSONObject(i).optString("fact").equals(fact)){
+        count++;id=all.getJSONObject(i).optString("id");
+      }
+      assertEquals(1,count);
+      try {
+        memory.remember("api_key: gsk_123456789012345678901234567890","instrumented-test");
+        fail("Secret-like memory must be rejected.");
+      } catch(Exception expected) {
+        assertTrue(expected.getMessage().contains("Secrets"));
+      }
+    } finally {
+      if(id!=null)memory.forget(id);
+    }
+  }
+
+  @Test public void failedLibraryReplacementPreservesOriginalFile() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    LibraryStore library=new LibraryStore(new Store(context));
+    String name="chromium-transaction-"+System.currentTimeMillis()+".txt";
+    try {
+      library.importFile(name,new ByteArrayInputStream("original-content".getBytes("UTF-8")),"text/plain");
+      java.io.InputStream broken=new java.io.InputStream(){
+        boolean first=true;
+        @Override public int read() throws java.io.IOException {
+          if(first){first=false;return 'x';}
+          throw new java.io.IOException("simulated import failure");
+        }
+      };
+      try {
+        library.importFile(name,broken,"text/plain");
+        fail("The simulated import should fail.");
+      } catch(java.io.IOException expected) {
+        assertTrue(expected.getMessage().contains("simulated"));
+      }
+      assertEquals("original-content",library.readText(name));
+      assertFalse(new File(context.getFilesDir(),"chromium/library/"+name+".part").exists());
+    } finally {
+      library.delete(name);
+    }
+  }
+
   @Test public void pdfRotationPreservesPageAndWritesNewCopy() throws Exception {
     Context context=ApplicationProvider.getApplicationContext();
     File source=File.createTempFile("chromium-pdf-source-",".pdf",context.getCacheDir());
