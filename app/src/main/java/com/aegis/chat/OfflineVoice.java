@@ -43,7 +43,7 @@ public final class OfflineVoice {
     if(text==null||text.trim().isEmpty())throw new Exception("There is no response text to read.");
     if(text.length()>12000)text=text.substring(0,12000);
     OfflineTts tts=engine(context);
-    PiperPhonemizeResult phonemes=PiperPhonemizeKt.piperPhonemizeText(text,"en-gb");
+    PiperPhonemizeResult phonemes=PiperPhonemizeKt.piperPhonemizeText(text,tts.lang());
     if(phonemes==null)throw new Exception("Could not phonemize the response text.");
     int[][] codes;
     try {
