@@ -31,7 +31,7 @@ public class Tools {
     if(name.equals("csv_summary"))return csvSummary(a.getString("name"),a.getString("column"));
     if(name.equals("json_query"))return jsonQuery(a.getString("name"),a.getString("path"));
     File f=store.file(a.getString("name"));if(name.equals("read_file"))return f.exists()?cut(Store.read(f)):"File not found";
-    if(name.equals("append_file")){Store.write(f,a.getString("content"),true);return "Appended.";}
+    if(name.equals("append_file")){if(confirm==null||!confirm.ask("Append to "+f.getName()+"?"))return "User refused.";Store.write(f,a.getString("content"),true);return "Appended.";}
     if(name.equals("write_file")){if(f.exists()&&(confirm==null||!confirm.ask("Overwrite "+f.getName()+"?")))return "User refused.";Store.write(f,a.getString("content"),false);return "Written.";}
     if(name.equals("delete_file")){if(confirm==null||!confirm.ask("Delete "+f.getName()+"?"))return "User refused.";return f.delete()?"Deleted.":"Could not delete.";}
     return "Unknown tool.";
