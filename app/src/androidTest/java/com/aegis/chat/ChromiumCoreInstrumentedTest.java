@@ -149,6 +149,54 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void queuedTasksCanBePausedAndResumed() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    TaskQueue queue=new TaskQueue(context,new Store(context),false);
+    org.json.JSONObject task=queue.enqueue("Pause resume smoke","Do not execute this task.",System.currentTimeMillis()+3600000L,"once");
+    String id=task.getString("id");
+    try {
+      assertTrue(queue.pause(id));
+      assertEquals("paused",new org.json.JSONObject(Store.read(new Store(context).safe(new Store(context).tasks,id+".json"))).optString("state"));
+      assertTrue(queue.resume(id));
+      assertEquals("queued",new org.json.JSONObject(Store.read(new Store(context).safe(new Store(context).tasks,id+".json"))).optString("state"));
+    } finally {
+      queue.remove(id);
+    }
+  }
+
+  @Test public void installedAdapterToolsRespectEnableState() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    Store store=new Store(context);
+    PluginManager manager=new PluginManager(context,store);
+    File file=store.safe(store.plugins,"chromium-smoke-adapter.json");
+    try {
+      org.json.JSONObject action=new org.json.JSONObject()
+        .put("name","list_items").put("description","List smoke items")
+        .put("method","GET").put("url","https://api.example.com/items")
+        .put("parameters",new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject()));
+      org.json.JSONObject manifest=new org.json.JSONObject().put("id","chromium_smoke_adapter")
+        .put("name","Chromium smoke adapter").put("enabled",true).put("actions",new org.json.JSONArray().put(action));
+      Store.write(file,manifest.toString(),false);
+      org.json.JSONArray definitions=new org.json.JSONArray();
+      manager.addToolDefinitions(definitions);
+      assertEquals(1,definitions.length());
+      assertEquals("adapter_chromium_smoke_adapter_list_items",
+        definitions.getJSONObject(0).getJSONObject("function").optString("name"));
+      manager.setEnabled("chromium_smoke_adapter",false);
+      definitions=new org.json.JSONArray();
+      manager.addToolDefinitions(definitions);
+      assertEquals(0,definitions.length());
+      try {
+        manager.install("http://127.0.0.1/manifest.json");
+        fail("Insecure adapter manifests must be rejected.");
+      } catch(Exception expected) {
+        assertTrue(expected.getMessage().contains("HTTPS"));
+      }
+    } finally {
+      file.delete();
+    }
+  }
+
   @Test public void pdfRotationPreservesPageAndWritesNewCopy() throws Exception {
     Context context=ApplicationProvider.getApplicationContext();
     File source=File.createTempFile("chromium-pdf-source-",".pdf",context.getCacheDir());
