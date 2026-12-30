@@ -70,7 +70,7 @@ public class PluginManager {
 
   private String mcpToolName(String id,String original)throws Exception{
     String safe=original.replaceAll("[^A-Za-z0-9_-]","_");
-    if(safe.length()>24)safe=safe.substring(0,24);
+    if(safe.length()>22)safe=safe.substring(0,22);
     byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(original.getBytes("UTF-8"));
     StringBuilder suffix=new StringBuilder();for(int i=0;i<3;i++)suffix.append(String.format(Locale.US,"%02x",hash[i]));
     return "mcp_"+id+"_"+safe+"_"+suffix;
