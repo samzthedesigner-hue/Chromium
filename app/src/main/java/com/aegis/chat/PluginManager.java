@@ -71,12 +71,13 @@ public class PluginManager {
       String name=action.optString("name");
       if(!name.matches("[A-Za-z0-9_-]{1,32}"))throw new Exception("Action names must contain 1–32 letters, numbers, underscores or hyphens.");
       URL endpoint=new URL(action.optString("url"));
-      if(!"https".equalsIgnoreCase(endpoint.getProtocol()))throw new Exception("All adapter actions must use HTTPS.");
+      if(!"https".equalsIgnoreCase(endpoint.getProtocol())||endpoint.getUserInfo()!=null)throw new Exception("All adapter actions must use HTTPS without embedded user information.");
       String method=action.optString("method","GET").toUpperCase(Locale.US);
       if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))
         throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
       String header=action.optString("authHeader","Authorization");
-      if(!header.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid adapter authentication header name.");
+      String prefix=action.optString("authPrefix","Bearer");
+      if(!header.matches("[A-Za-z0-9-]{1,64}")||prefix.length()>32||prefix.contains("\r")||prefix.contains("\n"))throw new Exception("Invalid adapter authentication header configuration.");
     }
     // A remote manifest must never select which private Vault entry Chromium reads.
     manifest.put("id",id).put("credentialKey","").put("installedFrom",manifestUrl)
@@ -170,7 +171,7 @@ public class PluginManager {
       endpoint+=(endpoint.contains("?")?"&":"?")+query;
     }
     URL url=new URL(endpoint);
-    if(!"https".equalsIgnoreCase(url.getProtocol()))throw new Exception("Only HTTPS adapter endpoints are allowed.");
+    if(!"https".equalsIgnoreCase(url.getProtocol())||url.getUserInfo()!=null)throw new Exception("Only HTTPS adapter endpoints without embedded user information are allowed.");
     if(isPrivateHost(url.getHost()))throw new Exception("Private or local adapter hosts are blocked.");
     HttpURLConnection connection=(HttpURLConnection)url.openConnection();
     try {
