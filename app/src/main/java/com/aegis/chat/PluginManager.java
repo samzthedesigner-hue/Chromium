@@ -146,8 +146,8 @@ public class PluginManager {
         if(credentialName.isEmpty())continue;
         String secret=vault.get(credentialName);
         if(secret==null||secret.isEmpty())throw new Exception("Vault credential "+credentialName+" is unavailable.");
-        String prefix="Authorization".equalsIgnoreCase(header)?"Bearer ":"";
-        headers.put(header,prefix+secret);
+        String prefix="Authorization".equalsIgnoreCase(header)?manifest.optString("authPrefix","Bearer"):"";
+        headers.put(header,prefix.isEmpty()?secret:prefix+" "+secret);
       }
     }
     String legacy=manifest.optString("credentialKey","");
