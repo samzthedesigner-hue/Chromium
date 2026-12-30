@@ -313,10 +313,10 @@ public class PluginManager {
     JSONArray newActions=fresh.optJSONArray("actions");JSONObject oldPermissions=current.optJSONObject("permissions"),safePermissions=new JSONObject();
     for(int i=0;i<newActions.length();i++){
       JSONObject nextAction=newActions.getJSONObject(i),oldAction=oldActionsByName.optJSONObject(nextAction.optString("name"));
-      boolean sameHost=false,sameMethod=false;
+      boolean sameHost=false;
       if(oldAction!=null){
         sameHost=new URL(oldAction.optString("url")).getHost().equalsIgnoreCase(new URL(nextAction.optString("url")).getHost());
-        sameMethod=oldAction.optString("method","GET").equalsIgnoreCase(nextAction.optString("method","GET"));
+
       }
       if(!sameHost)credentialSafe=false;
       if(oldPermissions!=null&&sameHost&&oldPermissions.has(nextAction.optString("name"))){
