@@ -124,7 +124,12 @@ public class PluginManager {
     if(!file.isFile())throw new Exception("Installed MCP server not found.");
     JSONObject manifest=new JSONObject(Store.read(file));
     if(!"mcp".equals(manifest.optString("kind")))throw new Exception("This adapter is not an MCP server.");
-    JSONArray tools=McpClient.listTools(manifest,credentialsFor(manifest));
+    JSONArray tools;
+    try{tools=McpClient.listTools(manifest,credentialsFor(manifest));}
+    catch(Exception failure){
+      manifest.put("connectionState","error").put("discoveryError",failure.getMessage()==null?"Connection test failed.":failure.getMessage());
+      Store.write(file,manifest.toString(),false);throw failure;
+    }
     manifest.put("tools",tools).remove("discoveryError").put("connectionState","connected")
       .put("lastConnected",System.currentTimeMillis()).put("toolsRefreshedAt",System.currentTimeMillis());
     Store.write(file,manifest.toString(),false);
