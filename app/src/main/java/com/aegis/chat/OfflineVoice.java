@@ -41,7 +41,7 @@ public final class OfflineVoice {
 
   public synchronized File synthesize(Context context,String text) throws Exception {
     if(text==null||text.trim().isEmpty())throw new Exception("There is no response text to read.");
-    if(text.length()>12000)text=text.substring(0,12000);
+    if(text.length()>12000)throw new Exception("Response exceeds the offline voice single-pass limit; Android TTS fallback will read the full response.");
     OfflineTts tts=engine(context);
     PiperPhonemizeResult phonemes=PiperPhonemizeKt.piperPhonemizeText(text,tts.lang());
     if(phonemes==null)throw new Exception("Could not phonemize the response text.");
