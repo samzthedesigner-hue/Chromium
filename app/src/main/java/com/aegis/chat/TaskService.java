@@ -98,6 +98,7 @@ public class TaskService extends Service {
           activeAgent=null;activeTaskId=null;
 
           if("Stopped.".equals(result)) {
+            queue.update(id,"cancelled","Cancelled by user.");
             cancelledTaskId=null;
             notifyProgress("Cancelled: "+task.optString("title"));
             continue;
@@ -120,7 +121,7 @@ public class TaskService extends Service {
           }
         } catch(Exception error) {
           activeAgent=null;activeTaskId=null;
-          if(id.equals(cancelledTaskId)){cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;}
+          if(id.equals(cancelledTaskId)){queue.update(id,"cancelled","Cancelled by user.");cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;}
           int attempts=task.optInt("attempts",0)+1;
           long delay=Math.min(21600000L,900000L*(1L<<Math.min(5,attempts-1)));
           queue.deferRetry(id,error.getMessage(),System.currentTimeMillis()+delay);
