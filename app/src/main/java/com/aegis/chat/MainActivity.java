@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
   choices.add("Bind / change Vault credential");
   choices.add(enabled?"Disable plugin":"Enable plugin");
   choices.add("Update plugin");
-  if(mcp){choices.add("Manage tool permissions");choices.add("Test connection / refresh tools");}else choices.add("Manage action permissions");
+  if(mcp){choices.add("Manage tool permissions");choices.add("Test connection / refresh tools");}else{choices.add("Test connection");choices.add("Manage action permissions");}
   choices.add("Remove plugin");
   new AlertDialog.Builder(this).setTitle(adapter.optString("name",id)).setMessage(details.toString()).setItems(choices.toArray(new String[0]),(d,w)->{
     if(w==0)bindAdapterCredential(id);
@@ -114,9 +114,17 @@ public class MainActivity extends Activity {
     else if(w==2){status.setText("Updating plugin…");new Thread(()->{try{JSONObject updated=new PluginManager(this,store).update(id);runOnUiThread(()->{status.setText("Plugin updated.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("Plugin update failed: "+e.getMessage()));}},"Chromium-Plugin-Update").start();}
     else if(mcp&&w==3)manageMcpToolPermissions(id);
     else if(mcp&&w==4){new Thread(()->{try{JSONObject updated=new PluginManager(this,store).refreshMcpTools(id);runOnUiThread(()->{status.setText("Discovered "+updated.optJSONArray("tools").length()+" MCP tools.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("MCP tool discovery failed: "+e.getMessage()));}},"Chromium-MCP-Discovery").start();}
-    else if(!mcp&&w==3)manageRestActionPermissions(id);
+    else if(!mcp&&w==3)testAdapterConnection(id);
+    else if(!mcp&&w==4)manageRestActionPermissions(id);
     else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
   }).setNegativeButton("Close",null).show();
+ }
+ private void testAdapterConnection(String id){
+  status.setText("Testing plugin connection…");
+  new Thread(()->{
+    try{String result=new PluginManager(this,store).testConnection(id);runOnUiThread(()->status.setText(result));}
+    catch(Exception e){runOnUiThread(()->status.setText("Connection test failed: "+e.getMessage()));}
+  },"Chromium-Plugin-Connection-Test").start();
  }
  private void manageRestActionPermissions(String id){
   try{
