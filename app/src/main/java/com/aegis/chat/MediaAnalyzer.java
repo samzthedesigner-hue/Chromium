@@ -78,7 +78,7 @@ public final class MediaAnalyzer {
   /** Copies the compressed audio track into a temporary M4A container without re-encoding. */
   private static File extractAudio(File source)throws Exception {
     MediaExtractor ex=new MediaExtractor(); MediaMuxer mux=null; File out=File.createTempFile("chromium-audio-",".m4a");
-    boolean started=false;
+    boolean started=false,keep=false;
     try {
       ex.setDataSource(source.getAbsolutePath()); int track=-1; MediaFormat format=null;
       for(int i=0;i<ex.getTrackCount();i++){
@@ -98,10 +98,10 @@ public final class MediaAnalyzer {
         samples+=size;if(samples>200L*1024L*1024L)throw new Exception("Embedded audio exceeds 200 MiB.");
       }
       if(samples==0){out.delete();return null;}
-      return out;
+      keep=true;return out;
     } finally {
       if(mux!=null){if(started)try{mux.stop();}catch(Exception ignored){}mux.release();}
-      ex.release();
+      ex.release();if(!keep)out.delete();
     }
   }
 }
