@@ -15,8 +15,12 @@ public class Tools {
     if(name.equals("remember")){memory.remember(a.getString("fact"),"agent");return "Saved to persistent memory.";}
     if(name.equals("list_files")){return names(store.files.listFiles());}
     if(name.equals("list_library")){return names(library.list());}
-    if(name.equals("library_search"))return library.searchText(a.getString("query"),5000);\n    if(name.equals("ocr_file"))return OcrProcessor.extract(store.context,store.safe(store.library,a.getString("name")));\n    if(name.startsWith("adapter_"))return new PluginManager(store.context,store).invokeTool(name,a);
-    if(name.equals("fetch_url"))return fetch(a.getString("url"));\n    if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));\n    if(name.equals("calculate"))return String.valueOf(Calculator.eval(a.getString("expression")));
+    if(name.equals("library_search"))return library.searchText(a.getString("query"),5000);
+    if(name.equals("ocr_file"))return OcrProcessor.extract(store.context,store.safe(store.library,a.getString("name")));
+    if(name.startsWith("adapter_"))return new PluginManager(store.context,store).invokeTool(name,a);
+    if(name.equals("fetch_url"))return fetch(a.getString("url"));
+    if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));
+    if(name.equals("calculate"))return String.valueOf(Calculator.eval(a.getString("expression")));
     File f=store.file(a.getString("name"));if(name.equals("read_file"))return f.exists()?cut(Store.read(f)):"File not found";
     if(name.equals("append_file")){Store.write(f,a.getString("content"),true);return "Appended.";}
     if(name.equals("write_file")){if(f.exists()&&(confirm==null||!confirm.ask("Overwrite "+f.getName()+"?")))return "User refused.";Store.write(f,a.getString("content"),false);return "Written.";}
