@@ -59,32 +59,71 @@ public class PluginManager {
 
   public JSONObject install(String manifestUrl)throws Exception {
     URL source=new URL(manifestUrl);
-    if(!"https".equalsIgnoreCase(source.getProtocol()))throw new Exception("Adapter manifest must use HTTPS.");
+    if(!"https".equalsIgnoreCase(source.getProtocol())||source.getUserInfo()!=null)throw new Exception("Adapter manifest must use HTTPS without embedded user information.");
     if(isPrivateHost(source.getHost()))throw new Exception("Private or local manifest hosts are blocked.");
     JSONObject manifest=fetchJson(manifestUrl);
-    String id=manifest.optString("id","").replaceAll("[^A-Za-z0-9_-]","");
-    if(id.isEmpty()||id.length()>48)throw new Exception("Manifest id must contain 1–48 letters, numbers, underscores or hyphens.");
+    String id=manifest.optString("id","").trim();
+    if(!id.matches("[A-Za-z0-9_-]{1,48}"))throw new Exception("Manifest id must contain 1–48 letters, numbers, underscores or hyphens.");
+    String displayName=manifest.optString("name",id).trim();
+    if(displayName.isEmpty()||displayName.length()>120)throw new Exception("Adapter name must contain 1–120 characters.");
+    File destination=store.safe(store.plugins,id+".json");
+    if(destination.exists())throw new Exception("This adapter is already installed. Remove the existing adapter before installing an updated manifest.");
     JSONArray actions=manifest.optJSONArray("actions");
     if(actions==null||actions.length()<1||actions.length()>30)throw new Exception("Manifest requires 1–30 actions.");
+    java.util.HashSet<String> actionNames=new java.util.HashSet<>();
     for(int i=0;i<actions.length();i++) {
       JSONObject action=actions.getJSONObject(i);
       String name=action.optString("name");
-      if(!name.matches("[A-Za-z0-9_-]{1,32}"))throw new Exception("Action names must contain 1–32 letters, numbers, underscores or hyphens.");
+      if(!name.matches("[A-Za-z0-9_-]{1,32}")||!actionNames.add(name))throw new Exception("Action names must be unique and contain 1–32 letters, numbers, underscores or hyphens.");
+      if(action.optString("description","").length()>500)throw new Exception("Adapter action descriptions are limited to 500 characters.");
       URL endpoint=new URL(action.optString("url"));
       if(!"https".equalsIgnoreCase(endpoint.getProtocol())||endpoint.getUserInfo()!=null)throw new Exception("All adapter actions must use HTTPS without embedded user information.");
+      if(isPrivateHost(endpoint.getHost()))throw new Exception("Private or local adapter action hosts are blocked.");
       String method=action.optString("method","GET").toUpperCase(Locale.US);
       if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))
         throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
       String header=action.optString("authHeader","Authorization");
       String prefix=action.optString("authPrefix","Bearer");
       if(!header.matches("[A-Za-z0-9-]{1,64}")||prefix.length()>32||prefix.contains("\r")||prefix.contains("\n"))throw new Exception("Invalid adapter authentication header configuration.");
+      JSONObject schema=action.optJSONObject("parameters");
+      if(schema!=null&&(!"object".equals(schema.optString("type","object"))||schema.optJSONObject("properties")==null))
+        throw new Exception("Adapter action parameters must be a JSON object schema with a properties object.");
+      if(schema!=null&&schema.optJSONObject("properties").length()>50)throw new Exception("An adapter action may define at most 50 parameters.");
     }
     // A remote manifest must never select which private Vault entry Chromium reads.
-    manifest.put("id",id).put("credentialKey","").put("installedFrom",manifestUrl)
+    manifest.put("id",id).put("name",displayName).put("credentialKey","").put("installedFrom",manifestUrl)
       .put("installedAt",System.currentTimeMillis()).put("enabled",true);
     manifest.remove("apiKey");manifest.remove("token");manifest.remove("password");manifest.remove("secret");
-    Store.write(store.safe(store.plugins,id+".json"),manifest.toString(),false);
+    manifest.remove("access_token");manifest.remove("refresh_token");manifest.remove("client_secret");
+    Store.write(destination,manifest.toString(),false);
     return manifest;
+  }
+
+  public JSONArray searchResults(String query)throws Exception{
+    String q=query==null?"":query.trim();
+    if(q.isEmpty())throw new Exception("Enter a plugin or adapter search query.");
+    return NativeResearch.searchResults(q+" API adapter manifest JSON integration");
+  }
+
+  public JSONObject installFromSearchResult(String resultUrl)throws Exception{
+    URL url=new URL(resultUrl);
+    if("github.com".equalsIgnoreCase(url.getHost())){
+      String[] parts=url.getPath().split("/");
+      if(parts.length>=5&&"blob".equals(parts[3])){
+        StringBuilder raw=new StringBuilder("https://raw.githubusercontent.com");
+        for(int i=1;i<parts.length;i++){if(i==3)continue;raw.append('/').append(parts[i]);}
+        resultUrl=raw.toString();
+      }
+    }
+    return install(resultUrl);
+  }
+
+  public void setEnabled(String id,boolean enabled)throws Exception{
+    if(id==null||!id.matches("[A-Za-z0-9_-]{1,48}"))throw new Exception("Invalid adapter id.");
+    File file=store.safe(store.plugins,id+".json");
+    if(!file.isFile())throw new Exception("Installed adapter not found.");
+    JSONObject manifest=new JSONObject(Store.read(file)).put("enabled",enabled);
+    Store.write(file,manifest.toString(),false);
   }
 
   public void bindCredential(String id,String credentialName)throws Exception {
