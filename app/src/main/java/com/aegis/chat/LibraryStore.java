@@ -9,6 +9,22 @@ public class LibraryStore{
  public synchronized boolean rename(String oldName,String newName)throws Exception{File a=store.safe(store.library,oldName),b=store.safe(store.library,newName);if(!a.exists()||b.exists())return false;if(!a.renameTo(b))return false;for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){File x=store.safe(store.indexes,oldName+suffix),y=store.safe(store.indexes,newName+suffix);if(x.exists())x.renameTo(y);}File meta=store.safe(store.indexes,newName+".json");if(meta.exists()){JSONObject m=new JSONObject(Store.read(meta)).put("name",newName).put("modified",System.currentTimeMillis());Store.write(meta,m.toString(),false);}return true;}
  public synchronized String readText(String name)throws Exception{File idx=store.safe(store.indexes,name+".txt");if(idx.exists())return Store.read(idx);File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;}
  public synchronized String searchText(String query,int limit)throws Exception{String q=query.toLowerCase();StringBuilder out=new StringBuilder();for(File f:list()){if(!f.isFile())continue;String n=f.getName().toLowerCase();if(n.contains(q)){out.append(f.getName()).append('\n');continue;}for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){File idx=store.safe(store.indexes,f.getName()+suffix);if(idx.exists()){String body=Store.read(idx),lower=body.toLowerCase();int at=lower.indexOf(q);if(at>=0){out.append(f.getName()).append(": ").append(body.substring(Math.max(0,at-120),Math.min(body.length(),at+400))).append('\n');break;}}}if(out.length()>limit)break;}return out.length()==0?"No indexed matches.":out.toString();}
+ public synchronized JSONArray duplicateGroups()throws Exception{
+  java.util.LinkedHashMap<String,java.util.ArrayList<String>> groups=new java.util.LinkedHashMap<>();
+  File[] files=store.indexes.listFiles();
+  if(files!=null)for(File file:files)if(file.isFile()&&file.getName().endsWith(".json")){
+    try{JSONObject meta=new JSONObject(Store.read(file));String hash=meta.optString("sha256"),name=meta.optString("name");if(hash.isEmpty()||name.isEmpty())continue;groups.computeIfAbsent(hash,k->new java.util.ArrayList<>()).add(name);}catch(Exception ignored){}
+  }
+  JSONArray result=new JSONArray();
+  for(java.util.Map.Entry<String,java.util.ArrayList<String>> entry:groups.entrySet())if(entry.getValue().size()>1)
+    result.put(new JSONObject().put("sha256",entry.getKey()).put("files",new JSONArray(entry.getValue())));
+  return result;
+ }
+ public synchronized int removeDuplicates()throws Exception{
+  JSONArray groups=duplicateGroups();int removed=0;
+  for(int i=0;i<groups.length();i++){JSONArray files=groups.getJSONObject(i).getJSONArray("files");for(int j=1;j<files.length();j++)if(delete(files.getString(j)))removed++;}
+  return removed;
+ }
  private String extractIndex(File f)throws Exception{
   String n=f.getName().toLowerCase();
   if(n.endsWith(".txt")||n.endsWith(".md")||n.endsWith(".csv")||n.endsWith(".json")||n.endsWith(".xml")||n.endsWith(".html")||n.endsWith(".htm")){
