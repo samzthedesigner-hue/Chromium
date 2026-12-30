@@ -10,7 +10,7 @@ public class Tools {
   private final Store store; private final Confirm confirm; private final MemoryStore memory; private final LibraryStore library; private final boolean background;
   public Tools(Store s,Confirm c){this(s,c,false);} public Tools(Store s,Confirm c,boolean background){store=s;confirm=c;this.background=background;memory=new MemoryStore(s);library=new LibraryStore(s);}
   private static JSONObject def(String n,String d,String...args)throws Exception{JSONObject p=new JSONObject();JSONArray r=new JSONArray();for(String a:args){p.put(a,new JSONObject().put("type","string"));r.put(a);}return new JSONObject().put("type","function").put("function",new JSONObject().put("name",n).put("description",d).put("parameters",new JSONObject().put("type","object").put("properties",p).put("required",r)));}
-  public void addDefs(JSONArray a)throws Exception{a.put(def("remember","Save a non-sensitive lasting user fact","fact"));a.put(def("list_files","List workspace files"));a.put(def("read_file","Read a workspace file","name"));a.put(def("write_file","Create or overwrite a workspace file","name","content"));a.put(def("append_file","Append to a workspace file","name","content"));a.put(def("delete_file","Delete a workspace file after confirmation","name"));a.put(def("fetch_url","Fetch a public HTTPS webpage or API","url"));a.put(def("web_search","Search the web using Chromium native search","query"));a.put(def("image_search","Search Wikimedia Commons for reusable images and return source and license details","query"));a.put(def("save_image","Save a Wikimedia Commons image and its source/license attribution into the persistent Library","image_url","title","source_page","license","artist"));a.put(def("calculate","Evaluate a basic arithmetic expression safely","expression"));a.put(def("run_code","Execute restricted local Python or JavaScript. Python runs in a whitelisted AST interpreter with no imports, attributes, filesystem, network, Java or Android access; JavaScript runs in Rhino safe standard objects.","language","source"));a.put(def("csv_summary","Run local statistics on a CSV Library file","name","column"));a.put(def("json_query","Read a value from a JSON Library file using a dotted path","name","path"));a.put(def("library_search","Search reusable Library filenames and supported text","query"));a.put(def("ocr_file","Extract text from an image or PDF stored in the Library","name"));a.put(def("analyze_media","Analyze a Library image, transcribe audio with Android on-device speech recognition, or inspect video frames and embedded audio","name"));a.put(def("schedule_task","Queue a persistent research or task request for later execution","title","prompt","delay_hours","cadence"));a.put(def("list_tasks","List queued and completed tasks"));a.put(def("cancel_task","Cancel a queued task by ID","id"));new PluginManager(store.context,store).addToolDefinitions(a);a.put(def("list_library","List Library files"));}
+  public void addDefs(JSONArray a)throws Exception{a.put(def("remember","Save a non-sensitive lasting user fact","fact"));a.put(def("list_files","List workspace files"));a.put(def("read_file","Read a workspace file","name"));a.put(def("write_file","Create or overwrite a workspace file","name","content"));a.put(def("append_file","Append to a workspace file","name","content"));a.put(def("delete_file","Delete a workspace file after confirmation","name"));a.put(def("fetch_url","Fetch a public HTTPS webpage or API","url"));a.put(def("web_search","Search the web using Chromium native search","query"));a.put(def("image_search","Search Wikimedia Commons for reusable images and return source and license details","query"));a.put(def("save_image","Save a Wikimedia Commons image and its source/license attribution into the persistent Library","image_url","title","source_page","license","artist"));a.put(def("calculate","Evaluate a basic arithmetic expression safely","expression"));a.put(def("run_code","Execute restricted local Python or JavaScript. Python runs in a whitelisted AST interpreter with no imports, attributes, filesystem, network, Java or Android access; JavaScript runs in Rhino safe standard objects.","language","source"));a.put(def("csv_summary","Run local statistics on a CSV Library file","name","column"));a.put(def("csv_read","Read a CSV Library file as structured rows","name"));a.put(def("csv_edit","Edit a CSV Library file. Operations: set_cell, add_row, delete_row, rename_column. row_index is zero-based and row 0 is the header.","name","operation","row_index","column","value","row_json"));a.put(def("json_query","Read a value from a JSON Library file using a dotted path","name","path"));a.put(def("library_search","Search reusable Library filenames and supported text","query"));a.put(def("ocr_file","Extract text from an image or PDF stored in the Library","name"));a.put(def("analyze_media","Analyze a Library image, transcribe audio with Android on-device speech recognition, or inspect video frames and embedded audio","name"));a.put(def("schedule_task","Queue a persistent research or task request for later execution","title","prompt","delay_hours","cadence"));a.put(def("list_tasks","List queued and completed tasks"));a.put(def("cancel_task","Cancel a queued task by ID","id"));new PluginManager(store.context,store).addToolDefinitions(a);a.put(def("list_library","List Library files"));}
   public String run(String name,String raw){try{JSONObject a=new JSONObject(raw==null||raw.isEmpty()?"{}":raw);
     if(name.equals("remember")){memory.remember(a.getString("fact"),"agent");return "Saved to persistent memory.";}
     if(name.equals("list_files")){return names(store.files.listFiles());}
@@ -29,6 +29,8 @@ public class Tools {
     if(name.equals("calculate"))return String.valueOf(Calculator.eval(a.getString("expression")));
     if(name.equals("run_code")){String language=a.optString("language","javascript");if("python".equalsIgnoreCase(language)||"py".equalsIgnoreCase(language))return CodeInterpreter.runPython(store.context,a.getString("source"));if("javascript".equalsIgnoreCase(language)||"ecmascript".equalsIgnoreCase(language)||"js".equalsIgnoreCase(language))return CodeInterpreter.runJavaScript(a.getString("source"));return "Unsupported local interpreter language. Use python or javascript.";}
     if(name.equals("csv_summary"))return csvSummary(a.getString("name"),a.getString("column"));
+    if(name.equals("csv_read"))return csvRead(a.getString("name"));
+    if(name.equals("csv_edit"))return csvEdit(a);
     if(name.equals("json_query"))return jsonQuery(a.getString("name"),a.getString("path"));
     File f=store.file(a.getString("name"));if(name.equals("read_file"))return f.exists()?cut(Store.read(f)):"File not found";
     if(name.equals("append_file")){if(confirm==null||!confirm.ask("Append to "+f.getName()+"?"))return "User refused.";Store.write(f,a.getString("content"),true);return "Appended.";}
@@ -36,7 +38,79 @@ public class Tools {
     if(name.equals("delete_file")){if(confirm==null||!confirm.ask("Delete "+f.getName()+"?"))return "User refused.";return f.delete()?"Deleted.":"Could not delete.";}
     return "Unknown tool.";
   }catch(Exception e){return "Tool error: "+e.getMessage();}}
-  private String csvSummary(String name,String column)throws Exception{File f=store.safe(store.library,name);String[] lines=Store.read(f).split("\\r?\\n");if(lines.length<2)return "CSV has no data rows.";String[] headers=lines[0].split(",",-1);int index=-1;try{index=Integer.parseInt(column);}catch(Exception ignored){}if(index<0){for(int i=0;i<headers.length;i++)if(headers[i].trim().equalsIgnoreCase(column)){index=i;break;}}if(index<0||index>=headers.length)throw new Exception("Column not found. Headers: "+java.util.Arrays.toString(headers));double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0;int count=0,bad=0;for(int i=1;i<lines.length;i++){String[] row=lines[i].split(",",-1);if(index>=row.length){bad++;continue;}try{double v=Double.parseDouble(row[index].trim().replace("\"",""));if(Double.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);sum+=v;count++;}else bad++;}catch(Exception e){bad++;}}if(count==0)return "No numeric values found in "+headers[index]+".";return "CSV column: "+headers[index]+"\\nNumeric rows: "+count+"\\nSkipped/non-numeric: "+bad+"\\nMinimum: "+min+"\\nMaximum: "+max+"\\nAverage: "+(sum/count);}
+  private String csvSummary(String name,String column)throws Exception{
+    java.util.List<java.util.List<String>> rows=parseCsv(Store.read(store.safe(store.library,name)));
+    if(rows.size()<2)return "CSV has no data rows.";
+    java.util.List<String> headers=rows.get(0);int index=columnIndex(headers,column);
+    double min=Double.POSITIVE_INFINITY,max=Double.NEGATIVE_INFINITY,sum=0;int count=0,bad=0;
+    for(int i=1;i<rows.size();i++){java.util.List<String> row=rows.get(i);if(index>=row.size()){bad++;continue;}try{double value=Double.parseDouble(row.get(index).trim().replace(",",""));if(Double.isFinite(value)){min=Math.min(min,value);max=Math.max(max,value);sum+=value;count++;}else bad++;}catch(Exception e){bad++;}}
+    if(count==0)return "No numeric values found in "+headers.get(index)+".";
+    return "CSV column: "+headers.get(index)+"\nNumeric rows: "+count+"\nSkipped/non-numeric: "+bad+"\nMinimum: "+min+"\nMaximum: "+max+"\nAverage: "+(sum/count);
+  }
+
+  private String csvRead(String name)throws Exception{
+    java.util.List<java.util.List<String>> rows=parseCsv(Store.read(store.safe(store.library,name)));
+    JSONArray result=new JSONArray();int max=Math.min(rows.size(),101);
+    for(int i=0;i<max;i++){JSONArray row=new JSONArray();for(String cell:rows.get(i))row.put(cell);result.put(row);}
+    return result.toString(2)+(rows.size()>max?"\n[Showing first 100 data rows.]":"");
+  }
+
+  private String csvEdit(JSONObject args)throws Exception{
+    String name=args.getString("name");File file=store.safe(store.library,name);
+    if(!name.toLowerCase(java.util.Locale.US).endsWith(".csv"))throw new Exception("Only CSV Library files can be edited by this tool.");
+    java.util.List<java.util.List<String>> rows=parseCsv(Store.read(file));
+    if(rows.isEmpty())throw new Exception("CSV file is empty.");
+    String operation=args.getString("operation");int rowIndex=args.optInt("row_index",-1);
+    if("set_cell".equals(operation)){
+      if(rowIndex<1||rowIndex>=rows.size())throw new Exception("row_index must identify an existing data row (1 or greater).");
+      int column=columnIndex(rows.get(0),args.getString("column"));
+      java.util.List<String> row=rows.get(rowIndex);while(row.size()<=column)row.add("");
+      row.set(column,args.optString("value",""));
+    }else if("add_row".equals(operation)){
+      JSONArray values=new JSONArray(args.getString("row_json"));if(values.length()!=rows.get(0).size())throw new Exception("New row must contain exactly "+rows.get(0).size()+" cells.");
+      java.util.ArrayList<String> row=new java.util.ArrayList<>();for(int i=0;i<values.length();i++)row.add(values.isNull(i)?"":values.getString(i));rows.add(row);
+    }else if("delete_row".equals(operation)){
+      if(rowIndex<1||rowIndex>=rows.size())throw new Exception("Only an existing data row can be deleted; the header is protected.");
+      rows.remove(rowIndex);
+    }else if("rename_column".equals(operation)){
+      int column=columnIndex(rows.get(0),args.getString("column"));rows.get(0).set(column,args.getString("value"));
+    }else throw new Exception("Unknown CSV operation.");
+    if(confirm==null||!confirm.ask("Save changes to Library CSV file "+name+"?"))return "User refused the CSV edit.";
+    String updated=encodeCsv(rows);
+    library.importFile(name,new java.io.ByteArrayInputStream(updated.getBytes("UTF-8")),"text/csv");
+    return "Updated "+name+" in the persistent Library.";
+  }
+
+  private int columnIndex(java.util.List<String> headers,String name)throws Exception{
+    try{int i=Integer.parseInt(name);if(i>=0&&i<headers.size())return i;}catch(Exception ignored){}
+    for(int i=0;i<headers.size();i++)if(headers.get(i).equalsIgnoreCase(name))return i;
+    throw new Exception("CSV column not found. Headers: "+headers);
+  }
+
+  private java.util.List<java.util.List<String>> parseCsv(String csv)throws Exception{
+    java.util.ArrayList<java.util.List<String>> rows=new java.util.ArrayList<>();
+    java.util.ArrayList<String> row=new java.util.ArrayList<>();StringBuilder field=new StringBuilder();boolean quoted=false;
+    for(int i=0;i<csv.length();i++){
+      char ch=csv.charAt(i);
+      if(quoted){
+        if(ch=='"'){if(i+1<csv.length()&&csv.charAt(i+1)=='"'){field.append('"');i++;}else quoted=false;}
+        else field.append(ch);
+      }else if(ch=='"'&&field.length()==0)quoted=true;
+      else if(ch==','){row.add(field.toString());field.setLength(0);}
+      else if(ch=='\n'||ch=='\r'){row.add(field.toString());field.setLength(0);rows.add(row);row=new java.util.ArrayList<>();if(ch=='\r'&&i+1<csv.length()&&csv.charAt(i+1)=='\n')i++;}
+      else field.append(ch);
+    }
+    if(quoted)throw new Exception("CSV contains an unclosed quoted field.");
+    if(field.length()>0||!row.isEmpty()||rows.isEmpty()){row.add(field.toString());rows.add(row);}
+    return rows;
+  }
+
+  private String encodeCsv(java.util.List<java.util.List<String>> rows){
+    StringBuilder out=new StringBuilder();
+    for(java.util.List<String> row:rows){for(int i=0;i<row.size();i++){if(i>0)out.append(',');String value=row.get(i)==null?"":row.get(i);if(value.indexOf(',')>=0||value.indexOf('"')>=0||value.indexOf('\n')>=0||value.indexOf('\r')>=0)out.append('"').append(value.replace("\"",""\"")).append('"');else out.append(value);}out.append("\r\n");}
+    return out.toString();
+  }
+
   private String jsonQuery(String name,String path)throws Exception{JSONObject root=new JSONObject(Store.read(store.safe(store.library,name)));Object v=root;for(String part:path.split("\\.")){if(v instanceof JSONObject)v=((JSONObject)v).get(part);else if(v instanceof JSONArray)v=((JSONArray)v).get(Integer.parseInt(part));else throw new Exception("Path does not resolve through an object or array");}return v instanceof JSONObject||v instanceof JSONArray?v.toString():String.valueOf(v);}
   private static String names(File[] fs){if(fs==null||fs.length==0)return "No files.";StringBuilder b=new StringBuilder();for(File f:fs)b.append(f.getName()).append(" ( ").append(f.length()).append(" bytes)\n");return b.toString();}
   private static String cut(String s){return s.length()>12000?s.substring(0,12000)+"\n[truncated]":s;}
