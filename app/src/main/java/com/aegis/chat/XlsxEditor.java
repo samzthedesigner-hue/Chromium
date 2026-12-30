@@ -99,7 +99,7 @@ public final class XlsxEditor {
     throw new Exception("Worksheet relationship was not found.");
   }
 
-  private static String replaceCell(String xml,String reference,String value,String type)throws Exception{
+  static String replaceCell(String xml,String reference,String value,String type)throws Exception{
     Pattern cells=Pattern.compile("<c\\b([^>]*?)(?:>(.*?)</c>|/>)",Pattern.DOTALL);
     Matcher matcher=cells.matcher(xml);StringBuffer out=new StringBuffer();boolean found=false;
     while(matcher.find()){
