@@ -28,7 +28,7 @@ public class Agent {
       "Optional Groq hosted tools are disabled unless separately configured. Use run_code for local Python or JavaScript. " +
       "Python is interpreted through a restricted AST allowlist with no imports, attributes, filesystem, network, Java or Android access; " +
       "JavaScript uses Rhino safe standard objects. Use Markdown tables when they improve comparisons. When a visual bar chart helps, " +
-      "emit a fenced chart block with one label,value pair per line. Use analyze_media for local image, audio transcription and video-frame " +
+      "emit a fenced chart block with one label,value pair per line. For simple flow diagrams, emit Mermaid flowchart TD syntax with labeled nodes and --> edges. Use analyze_media for local image, audio transcription and video-frame " +
       "understanding, and ocr_file for image or PDF text extraction. When the user requests visual references or an image would materially " +
       "help, use image_search to search Wikimedia Commons, show the title, source page, creator and license, and use save_image only when " +
       "the image is relevant and the user asks to keep it or the task clearly requires a saved asset. Pass the exact source_page, license " +
