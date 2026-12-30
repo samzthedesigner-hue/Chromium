@@ -6,6 +6,8 @@ import android.media.MediaCodec;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -17,69 +19,76 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Transcribes imported audio with Android's on-device speech recognizer.
- * Android 13+ audio-source injection is required; no Whisper model or cloud API is bundled.
- */
+/** Android system on-device recognizer for imported audio. No bundled Whisper model or cloud API. */
 public final class AudioTranscriber {
   private AudioTranscriber() {}
 
   public static String transcribe(Context context, java.io.File file) throws Exception {
     if (Build.VERSION.SDK_INT < 33)
-      throw new Exception("Audio-file transcription requires Android 13+ system speech audio-source support. Live microphone dictation remains available on older versions.");
+      throw new Exception("Audio-file transcription needs Android 13+ audio-source support. Use microphone dictation on older Android versions.");
     if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(context))
-      throw new Exception("This device does not expose an on-device speech recognition service.");
-    final SpeechRecognizer recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context);
-    final CountDownLatch finished = new CountDownLatch(1);
+      throw new Exception("This device does not provide an on-device speech recognizer.");
+    final CountDownLatch started = new CountDownLatch(1), finished = new CountDownLatch(1);
+    final AtomicReference<SpeechRecognizer> recognizerRef = new AtomicReference<>();
     final AtomicReference<String> result = new AtomicReference<>("");
     final AtomicReference<Exception> failure = new AtomicReference<>();
     final ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
-    final ParcelFileDescriptor readEnd = pipe[0];
-    final ParcelFileDescriptor writeEnd = pipe[1];
-    RecognitionListener listener = new RecognitionListener() {
-      @Override public void onReadyForSpeech(android.os.Bundle p) {}
-      @Override public void onBeginningOfSpeech() {}
-      @Override public void onRmsChanged(float v) {}
-      @Override public void onBufferReceived(byte[] b) {}
-      @Override public void onEndOfSpeech() {}
-      @Override public void onError(int error) { failure.set(new Exception("Android speech recognition failed (code " + error + "). The installed recognizer may not support audio-file input.")); finished.countDown(); }
-      @Override public void onResults(android.os.Bundle b) {
-        java.util.ArrayList<String> values = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (values != null && !values.isEmpty()) result.set(values.get(0));
-        finished.countDown();
-      }
-      @Override public void onPartialResults(android.os.Bundle b) {}
-      @Override public void onEvent(int type, android.os.Bundle p) {}
-    };
-    recognizer.setRecognitionListener(listener);
-    Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-    intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readEnd);
-    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
-    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT);
-    intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000);
-    intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE);
+    final ParcelFileDescriptor readEnd = pipe[0], writeEnd = pipe[1];
+    Handler main = new Handler(Looper.getMainLooper());
+    main.post(() -> {
+      try {
+        SpeechRecognizer recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context.getApplicationContext());
+        recognizerRef.set(recognizer);
+        recognizer.setRecognitionListener(new RecognitionListener() {
+          @Override public void onReadyForSpeech(android.os.Bundle p) {}
+          @Override public void onBeginningOfSpeech() {}
+          @Override public void onRmsChanged(float v) {}
+          @Override public void onBufferReceived(byte[] b) {}
+          @Override public void onEndOfSpeech() {}
+          @Override public void onError(int error) { failure.set(new Exception("Android speech recognizer returned error " + error + "; it may not support injected audio.")); finished.countDown(); }
+          @Override public void onResults(android.os.Bundle b) {
+            java.util.ArrayList<String> values = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (values != null && !values.isEmpty()) result.set(values.get(0));
+            finished.countDown();
+          }
+          @Override public void onPartialResults(android.os.Bundle b) {}
+          @Override public void onEvent(int type, android.os.Bundle p) {}
+        });
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readEnd);
+        intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+        intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT);
+        intent.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000);
+        intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE);
+        recognizer.startListening(intent);
+      } catch (Exception e) { failure.set(e); finished.countDown(); }
+      finally { started.countDown(); }
+    });
     try {
-      recognizer.startListening(intent);
-      Thread feeder = new Thread(() -> {
-        try { decodeToPipe(file, writeEnd); }
-        catch (Exception e) { failure.compareAndSet(null, e); try { writeEnd.close(); } catch (Exception ignored) {} }
-      }, "Chromium-Audio-Decode");
-      feeder.start();
-      if (!finished.await(4, TimeUnit.MINUTES)) {
-        recognizer.cancel();
-        throw new Exception("Audio transcription timed out after four minutes.");
+      if (!started.await(10, TimeUnit.SECONDS)) throw new Exception("Android speech recognizer did not start.");
+      if (failure.get() == null) {
+        Thread feeder = new Thread(() -> {
+          try { decodeToPipe(file, writeEnd); }
+          catch (Exception e) { failure.compareAndSet(null, e); try { writeEnd.close(); } catch (Exception ignored) {} }
+        }, "Chromium-Audio-Decode");
+        feeder.start();
+        if (!finished.await(4, TimeUnit.MINUTES)) {
+          main.post(() -> { SpeechRecognizer sr = recognizerRef.get(); if (sr != null) sr.cancel(); });
+          throw new Exception("Audio transcription timed out after four minutes.");
+        }
+        feeder.join(10000);
       }
-      feeder.join(10000);
       if (failure.get() != null) throw failure.get();
       String text = result.get();
-      if (text == null || text.trim().isEmpty()) return "No speech was recognized. The system recognizer may not support injected audio on this device.";
-      return text.trim();
+      return text == null || text.trim().isEmpty()
+          ? "No speech was recognized. This Android recognizer may not support audio-file input."
+          : text.trim();
     } finally {
       try { readEnd.close(); } catch (Exception ignored) {}
       try { writeEnd.close(); } catch (Exception ignored) {}
-      recognizer.destroy();
+      main.post(() -> { SpeechRecognizer sr = recognizerRef.get(); if (sr != null) sr.destroy(); });
     }
   }
 
@@ -97,16 +106,14 @@ public final class AudioTranscriber {
       }
       if (track < 0 || input == null) throw new Exception("No supported audio track found.");
       extractor.selectTrack(track);
-      String mime = input.getString(MediaFormat.KEY_MIME);
-      decoder = MediaCodec.createDecoderByType(mime);
+      decoder = MediaCodec.createDecoderByType(input.getString(MediaFormat.KEY_MIME));
       decoder.configure(input, null, null, 0);
       decoder.start();
       MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
       boolean inputDone = false, outputDone = false;
-      int sampleRate = input.containsKey(MediaFormat.KEY_SAMPLE_RATE) ? input.getInteger(MediaFormat.KEY_SAMPLE_RATE) : 16000;
-      int channels = input.containsKey(MediaFormat.KEY_CHANNEL_COUNT) ? input.getInteger(MediaFormat.KEY_CHANNEL_COUNT) : 1;
-      long framesSeen = 0, outputSamples = 0, accumulator = 0;
-      long maxFrames = sampleRate * 60L * 60L;
+      int sampleRate = input.getInteger(MediaFormat.KEY_SAMPLE_RATE);
+      int channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+      long framesSeen = 0, accumulator = 0, outputSamples = 0;
       while (!outputDone) {
         if (!inputDone) {
           int in = decoder.dequeueInputBuffer(10000);
@@ -122,21 +129,19 @@ public final class AudioTranscriber {
           ByteBuffer pcm = decoder.getOutputBuffer(out);
           if (pcm != null && info.size > 0) {
             pcm.position(info.offset); pcm.limit(info.offset + info.size); pcm.order(ByteOrder.LITTLE_ENDIAN);
-            int frameBytes = Math.max(2, channels * 2);
-            int frames = info.size / frameBytes;
-            ByteBuffer converted = ByteBuffer.allocate(Math.min(frames, 16384) * 2).order(ByteOrder.LITTLE_ENDIAN);
+            int frameBytes = Math.max(2, channels * 2), frames = info.size / frameBytes;
+            ByteBuffer converted = ByteBuffer.allocate(32768).order(ByteOrder.LITTLE_ENDIAN);
             for (int i = 0; i < frames; i++) {
               int sum = 0;
               for (int ch = 0; ch < channels; ch++) sum += pcm.getShort();
-              short mono = (short)(sum / Math.max(1, channels));
               accumulator += 16000;
               if (accumulator >= sampleRate) {
                 accumulator -= sampleRate;
                 if (converted.remaining() < 2) { stream.write(converted.array(), 0, converted.position()); converted.clear(); }
-                converted.putShort(mono); outputSamples++;
+                converted.putShort((short)(sum / Math.max(1, channels))); outputSamples++;
               }
               framesSeen++;
-              if (framesSeen > maxFrames) throw new Exception("Audio exceeds the one-hour transcription limit.");
+              if (framesSeen > sampleRate * 3600L) throw new Exception("Audio exceeds the one-hour transcription limit.");
             }
             if (converted.position() > 0) stream.write(converted.array(), 0, converted.position());
           }
@@ -149,7 +154,7 @@ public final class AudioTranscriber {
         }
       }
       stream.flush();
-      if (outputSamples == 0) throw new Exception("Audio decoder produced no speech samples.");
+      if (outputSamples == 0) throw new Exception("Audio decoder produced no audio samples.");
     } finally {
       if (decoder != null) { try { decoder.stop(); } catch (Exception ignored) {} decoder.release(); }
       extractor.release();
