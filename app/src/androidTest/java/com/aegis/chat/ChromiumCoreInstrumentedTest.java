@@ -432,4 +432,27 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+
+  @Test public void invalidMcpHeaderAnnotationsAreExcludedFromToolLists() throws Exception {
+    org.json.JSONObject validSchema=new org.json.JSONObject().put("type","object")
+      .put("properties",new org.json.JSONObject().put("region",
+        new org.json.JSONObject().put("type","string").put("x-mcp-header","Region")));
+    org.json.JSONObject valid=new org.json.JSONObject().put("name","query").put("inputSchema",validSchema);
+    assertTrue(McpClient.isValidToolDefinition(valid));
+    org.json.JSONObject numeric=new org.json.JSONObject().put("name","bad_number").put("inputSchema",
+      new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject().put("region",
+        new org.json.JSONObject().put("type","number").put("x-mcp-header","Region"))));
+    assertFalse(McpClient.isValidToolDefinition(numeric));
+    org.json.JSONObject duplicate=new org.json.JSONObject().put("name","bad_duplicate").put("inputSchema",
+      new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject()
+        .put("region",new org.json.JSONObject().put("type","string").put("x-mcp-header","Region"))
+        .put("nested",new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject()
+          .put("tenant",new org.json.JSONObject().put("type","string").put("x-mcp-header","region"))))));
+    assertFalse(McpClient.isValidToolDefinition(duplicate));
+    org.json.JSONObject invalidName=new org.json.JSONObject().put("name","bad_header").put("inputSchema",
+      new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject().put("region",
+        new org.json.JSONObject().put("type","string").put("x-mcp-header","bad header"))));
+    assertFalse(McpClient.isValidToolDefinition(invalidName));
+  }
+
 }
