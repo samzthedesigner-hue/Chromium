@@ -518,7 +518,19 @@ public class PluginManager {
           String permission=permissionForTool(toolName);
           if("deny".equals(permission))throw new Exception("This MCP tool is blocked by its permission setting.");
           if(background&&!"read".equals(permission))throw new Exception("Background research can use only MCP tools explicitly granted read permission.");
-          return McpClient.callTool(manifest,credentialsFor(manifest),original,args);
+          String previousTools=tools.toString();
+          try{
+            String result=McpClient.callTool(manifest,credentialsFor(manifest),original,args);
+            manifest.put("connectionState","connected").put("lastConnected",System.currentTimeMillis());
+            Store.write(store.safe(store.plugins,id+".json"),manifest.toString(),false);
+            return result;
+          }finally{
+            JSONArray refreshedTools=manifest.optJSONArray("tools");
+            if(refreshedTools!=null&&!previousTools.equals(refreshedTools.toString())){
+              manifest.put("toolsRefreshedAt",System.currentTimeMillis());
+              Store.write(store.safe(store.plugins,id+".json"),manifest.toString(),false);
+            }
+          }
         }
       }
       throw new Exception("Installed MCP tool not found.");
