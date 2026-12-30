@@ -119,20 +119,8 @@ public final class TaskWorker extends Worker {
     stopHandled=true;
     Agent agent=activeAgent;
     if(agent!=null)agent.cancel();
-    String id=activeTaskId;
-    if(id!=null){
-      try{
-        Store store=new Store(getApplicationContext());
-        File file=store.safe(store.tasks,id+".json");
-        if(file.isFile()){
-          JSONObject task=new JSONObject(Store.read(file));
-          if("running".equals(task.optString("state"))){
-            TaskQueue queue=new TaskQueue(getApplicationContext(),store,false);
-            queue.deferRetry(id,"Background execution was interrupted; resuming from the last saved checkpoint.",System.currentTimeMillis()+60000L);
-          }
-        }
-      }catch(Exception ignored){}
-    }
+    // WorkManager re-enqueues system-preempted work. User pause/cancel state is
+    // already persisted by TaskQueue and must never be overwritten here.
     super.onStopped();
   }
 
