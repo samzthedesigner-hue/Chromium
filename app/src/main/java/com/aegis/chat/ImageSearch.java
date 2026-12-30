@@ -38,7 +38,7 @@ public final class ImageSearch {
     return out.length()==0?"No usable Commons images found.":out.toString(2);
   }
 
-  public static String save(Context context, LibraryStore library, String imageUrl, String title) throws Exception {
+  public static String save(Context context, LibraryStore library, String imageUrl, String title, String sourcePage, String license, String artist) throws Exception {
     URL u=new URL(imageUrl);
     if(!"https".equalsIgnoreCase(u.getProtocol())||!("upload.wikimedia.org".equalsIgnoreCase(u.getHost())))
       throw new Exception("Only Wikimedia Commons image URLs can be imported.");
@@ -60,7 +60,11 @@ public final class ImageSearch {
       if(safe.length()>48)safe=safe.substring(0,48);
       String name=safe+"-"+System.currentTimeMillis()+ext;
       library.importFile(name,new ByteArrayInputStream(bytes.toByteArray()),type);
-      return "Saved "+name+" to Chromium Library. Keep the source page and license attribution with any reuse.";
+      String source=sourcePage==null?"":sourcePage.trim();
+      if(!source.isEmpty()&&(!source.startsWith("https://commons.wikimedia.org/")))throw new Exception("Attribution source must be a Wikimedia Commons page.");
+      String attribution="Title: "+title+"\\nSource: "+source+"\\nLicense: "+license+"\\nArtist: "+artist+"\\nImported: "+System.currentTimeMillis()+"\\n";
+      library.importFile(name+".attribution.txt",new ByteArrayInputStream(attribution.getBytes("UTF-8")),"text/plain");
+      return "Saved "+name+" and its attribution record to Chromium Library.";
     }finally{c.disconnect();}
   }
 
