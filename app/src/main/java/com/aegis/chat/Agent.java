@@ -75,6 +75,7 @@ public class Agent {
     }
     for (int step=0; step<maxSteps && !cancelled; step++) {
       completePendingTools(msgs,tools,listener,checkpoint);
+      if(checkpoint!=null)compactMessages(msgs);
       listener.status("Reasoning · step "+(step+1));
       JSONObject req = new JSONObject().put("model",model).put("messages",msgs).put("tools",defs).put("tool_choice","auto");
       if(model.startsWith("openai/gpt-oss")) req.put("reasoning_effort","medium");
@@ -95,6 +96,38 @@ public class Agent {
     return checkpoint==null
       ? "Execution step budget reached. Ask Chromium to continue."
       : CONTINUE_REQUIRED;
+  }
+
+  /** Keep resumable research context bounded while retaining the original request and complete tool-call groups. */
+  private void compactMessages(JSONArray messages)throws Exception{
+    if(messages.length()<=28&&messages.toString().length()<=90000)return;
+    JSONArray compact=new JSONArray();
+    if(messages.length()>0)compact.put(messages.get(0));
+    if(messages.length()>1)compact.put(messages.get(1));
+    int start=Math.max(2,messages.length()-24);
+    while(start>2){
+      JSONObject item=messages.optJSONObject(start);
+      if(item==null||!"tool".equals(item.optString("role")))break;
+      start--;
+    }
+    for(int i=start;i<messages.length();i++)compact.put(messages.get(i));
+    while(compact.length()>4&&compact.toString().length()>90000){
+      int drop=2;
+      JSONObject first=compact.optJSONObject(drop);
+      if(first!=null&&"assistant".equals(first.optString("role")))drop++;
+      while(drop<compact.length()){
+        JSONObject item=compact.optJSONObject(drop);
+        if(item==null||!"tool".equals(item.optString("role")))break;
+        drop++;
+      }
+      if(drop<=2)break;
+      JSONArray reduced=new JSONArray();
+      reduced.put(compact.get(0));reduced.put(compact.get(1));
+      for(int i=drop;i<compact.length();i++)reduced.put(compact.get(i));
+      compact=reduced;
+    }
+    while(messages.length()>0)messages.remove(messages.length()-1);
+    for(int i=0;i<compact.length();i++)messages.put(compact.get(i));
   }
 
   private void completePendingTools(JSONArray msgs,Tools tools,Listener listener,Checkpoint checkpoint) throws Exception {
@@ -127,6 +160,7 @@ public class Agent {
         if(checkpoint!=null) checkpoint.save(new JSONArray(msgs.toString()));
       }
     }
+    if(checkpoint!=null){compactMessages(msgs);checkpoint.save(new JSONArray(msgs.toString()));}
   }
 
   private JSONObject post(String key,String body)throws Exception {
