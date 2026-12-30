@@ -60,13 +60,13 @@ public class MainActivity extends Activity {
      JSONArray results=new PluginManager(this,store).searchResults(query);
      if(results.length()==0){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("No MCP server results").setMessage("No matching results were found. Try a more specific service or API name.").setPositiveButton("Close",null).show());return;}
      String[] rows=new String[results.length()];
-     for(int i=0;i<results.length();i++){JSONObject item=results.getJSONObject(i);rows[i]=item.optString("title")+"\n"+item.optString("url");}
+     for(int i=0;i<results.length();i++){JSONObject item=results.getJSONObject(i);rows[i]=(item.optString("kind","rest").equals("mcp")?"MCP · ":"REST adapter · ")+item.optString("title")+"\n"+item.optString("url");}
      runOnUiThread(()->new AlertDialog.Builder(this).setTitle("MCP catalogue · select to install").setItems(rows,(x,index)->{
       JSONObject item=results.optJSONObject(index);if(item==null)return;
       String url=item.optString("url"),title=item.optString("title");
-      new AlertDialog.Builder(this).setTitle(title).setMessage(item.optString("description","")+"\n\nRemote MCP endpoint: "+url+"\n\nChromium connects using Streamable HTTP and does not download or execute server code locally.")
+      new AlertDialog.Builder(this).setTitle(title).setMessage(item.optString("description","")+"\n\n"+("mcp".equals(item.optString("kind"))?"Remote MCP endpoint: "+url+"\nChromium connects using Streamable HTTP and does not download server code.":"REST adapter manifest: "+url+"\nOnly install a trusted JSON manifest; adapter definitions cannot execute downloaded code."))
        .setPositiveButton("Install plugin",(a,z)->new Thread(()->{
-        try{JSONObject installed=new PluginManager(this,store).installMcpSearchResult(item);runOnUiThread(()->status.setText("Installed plugin: "+installed.optString("name",installed.optString("id"))+" · "+installed.optJSONArray("tools").length()+" tools"+(installed.has("discoveryError")?" · bind Vault credentials and refresh tools":"")));}
+        try{JSONObject installed=new PluginManager(this,store).installFromSearchResult(item);runOnUiThread(()->status.setText("Installed plugin: "+installed.optString("name",installed.optString("id"))+" · "+installed.optJSONArray("tools").length()+" tools"+(installed.has("discoveryError")?" · bind Vault credentials and refresh tools":"")));}
         catch(Exception e){runOnUiThread(()->status.setText("Install failed: "+e.getMessage()));}
        }).start())
        .setNeutralButton("Copy URL",(a,z)->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("Adapter manifest URL",url));status.setText("Manifest URL copied.");})
