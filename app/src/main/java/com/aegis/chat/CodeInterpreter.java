@@ -34,12 +34,13 @@ public final class CodeInterpreter {
     try{
       cx.setOptimizationLevel(-1);
       cx.setInstructionObserverThreshold(10000);
+      cx.setMaximumInterpreterStackDepth(100);
       cx.setClassShutter(className->false);
       Scriptable scope=cx.initSafeStandardObjects();
       ScriptableObject.putProperty(scope,"print",new BaseFunction(){
         @Override public Object call(Context context,Scriptable scope,Scriptable thisObj,Object[] args){
-          for(int i=0;i<args.length;i++){if(i>0)output.append(' ');output.append(Context.toString(args[i]));}
-          output.append('\n');return Context.getUndefinedValue();
+          for(int i=0;i<args.length;i++){if(i>0)output.append(' ');output.append(Context.toString(args[i]));if(output.length()>50000)throw new EvaluatorException("Output limit exceeded (50 KB).");}
+          output.append('\n');if(output.length()>50000)throw new EvaluatorException("Output limit exceeded (50 KB).");return Context.getUndefinedValue();
         }
       });
       Object result=cx.evaluateString(scope,source,"ChromiumSandbox",1,null);
