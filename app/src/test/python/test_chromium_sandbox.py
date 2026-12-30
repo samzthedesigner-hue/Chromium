@@ -14,6 +14,10 @@ class PythonSandboxTests(unittest.TestCase):
     def test_loop_and_aggregate(self):
         self.assertEqual(sandbox.run("values = [1, 2, 3, 4]\nprint(sum(values))"), "10\n")
 
+    def test_user_functions_and_collection_methods(self):
+        source = "def square(n):\\n    return n * n\\nvalues = []\\nfor n in range(4):\\n    values.append(square(n))\\nprint(values)"
+        self.assertEqual(sandbox.run(source), "[0, 1, 4, 9]\\n")
+
     def test_import_is_blocked(self):
         self.assertIn("Unsupported statement", sandbox.run("import os"))
 
@@ -21,7 +25,7 @@ class PythonSandboxTests(unittest.TestCase):
         self.assertIn("Unsupported expression", sandbox.run("print((1).__class__)"))
 
     def test_filesystem_calls_are_blocked(self):
-        self.assertIn("Only approved built-in functions", sandbox.run("open('secret.txt')"))
+        self.assertIn("Only approved built-ins", sandbox.run("open('secret.txt')"))
 
     def test_large_repeat_is_blocked(self):
         self.assertIn("100,000-item limit", sandbox.run("x = 'a' * 100000000"))
