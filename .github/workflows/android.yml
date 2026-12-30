@@ -1,10 +1,13 @@
-name: Chromium Android CI
+name: Chromium Android CI and Release
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,18 +23,25 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Build debug and release APKs
+      - name: Build APKs
         run: gradle --no-daemon assembleDebug assembleRelease
       - name: Enforce 150 MiB APK ceiling
         shell: bash
         run: |
           set -euo pipefail
-          while IFS= read -r -d '' apk; do
+          find app/build/outputs/apk -name '*.apk' -print0 | while IFS= read -r -d '' apk; do
             bytes=$(stat -c%s "$apk")
             echo "$apk: $bytes bytes"
-            if (( bytes > 157286400 )); then echo "APK exceeds 150 MiB"; exit 1; fi
-          done < <(find app/build/outputs/apk -name '*.apk' -print0)
+            test "$bytes" -le 157286400 || { echo "APK exceeds 150 MiB"; exit 1; }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: chromium-apks
           path: app/build/outputs/apk/**/*.apk
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/*.apk
