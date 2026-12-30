@@ -26,13 +26,14 @@ public class Tools {
   public String run(String name,String raw){
     String resource="",summary="";try{JSONObject args=new JSONObject(raw==null||raw.isEmpty()?"{}":raw);resource=args.optString("name",args.optString("url",args.optString("id",args.optString("title",""))));if(resource.startsWith("https://")){try{java.net.URL u=new java.net.URL(resource);resource=u.getHost()+u.getPath();}catch(Exception ignored){resource="remote endpoint";}}java.util.Iterator<String> keys=args.keys();StringBuilder fields=new StringBuilder();while(keys.hasNext()){if(fields.length()>0)fields.append(",");fields.append(keys.next());}summary="parameter names: "+fields;}catch(Exception ignored){}
     String permission=autonomy.permission(name,taskId,project);
-    if("deny".equals(permission))return "Blocked by the current autonomy permission for "+name+".";
-    if(background&&!autonomy.backgroundAllowed(permission))return "Background action blocked by autonomy controls. Grant this tool explicit Allow or Read permission, or use an approved read-only tool.";
+    boolean inherited="inherit".equals(permission);
+    if(!inherited&&"deny".equals(permission))return "Blocked by the current autonomy permission for "+name+".";
+    if(!inherited&&background&&!autonomy.backgroundAllowed(permission))return "Background action blocked by autonomy controls. Grant this tool explicit Allow or Read permission, or use an approved read-only tool.";
     Confirm previous=confirm;
-    if(!background&&"confirm".equals(permission)){
+    if(!inherited&&!background&&"confirm".equals(permission)){
       if(confirm==null||!confirm.ask("Autonomy mode "+autonomy.mode()+" requires approval for "+name+"."))return "User refused the action.";
       confirm=prompt->true;
-    }else if("allow".equals(permission))confirm=prompt->true;
+    }else if(!inherited&&"allow".equals(permission))confirm=prompt->true;
     if(activity!=null)activity.record(taskId,background?"background-task":"chat","tool-start",name,summary,"running");
     String result;
     try{result=runInternal(name,raw);}finally{confirm=previous;}
