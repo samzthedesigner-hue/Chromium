@@ -5,19 +5,41 @@ public class LibraryStore{
  private final Store store;public LibraryStore(Store s){store=s;}
  public synchronized JSONObject importFile(String name,InputStream input,String mime)throws Exception{
   File target=store.safe(store.library,name);
+  String existingFolder="";File existingMeta=store.safe(store.indexes,target.getName()+".json");if(existingMeta.exists())try{existingFolder=new JSONObject(Store.read(existingMeta)).optString("folder","");}catch(Exception ignored){}
   if(!name.endsWith(".attribution.txt")){File side=store.safe(store.library,name+".attribution.txt");if(side.exists())delete(name+".attribution.txt");}
   File tmp=new File(target.getParentFile(),target.getName()+".part");MessageDigest md=MessageDigest.getInstance("SHA-256");long size=0;
   try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}}
   if(target.exists())target.delete();if(!tmp.renameTo(target))throw new IOException("Could not commit Library file");
   String hash=hex(md.digest());
   for(String suffix:new String[]{".txt",".analysis.txt",".ocr.txt"}){File stale=store.safe(store.indexes,target.getName()+suffix);if(stale.exists())stale.delete();}
-  JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hash).put("modified",System.currentTimeMillis());
+  JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hash).put("modified",System.currentTimeMillis()).put("folder",existingFolder);
   Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);
   try{String text=extractIndex(target);if(text!=null)Store.write(store.safe(store.indexes,target.getName()+".txt"),text,false);}
   catch(Exception indexing){meta.put("indexError",indexing.getMessage()==null?"Indexing failed":indexing.getMessage());Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);}
   return meta;
  }
  public synchronized File[] list(){File[] f=store.library.listFiles();return f==null?new File[0]:f;}
+ private File foldersFile()throws Exception{return store.safe(store.indexes,"folders.json");}
+ public synchronized JSONArray folders()throws Exception{File file=foldersFile();if(!file.exists())return new JSONArray();JSONArray result=new JSONObject(Store.read(file)).optJSONArray("folders");return result==null?new JSONArray():result;}
+ public synchronized boolean createFolder(String name)throws Exception{
+  String folder=name==null?"":name.trim();
+  if(!folder.matches("[A-Za-z0-9 _.-]{1,48}")||".".equals(folder)||"..".equals(folder))throw new Exception("Folder name must contain 1–48 safe letters, numbers, spaces, dots, underscores or hyphens.");
+  JSONArray values=folders();for(int i=0;i<values.length();i++)if(folder.equalsIgnoreCase(values.getString(i)))return false;
+  values.put(folder);Store.write(foldersFile(),new JSONObject().put("version",1).put("folders",values).toString(),false);return true;
+ }
+ public synchronized boolean moveToFolder(String fileName,String folder)throws Exception{
+  File file=store.safe(store.library,fileName);if(!file.isFile())throw new Exception("Library file not found.");
+  String target=folder==null?"":folder.trim();
+  if(!target.isEmpty()){boolean exists=false;JSONArray values=folders();for(int i=0;i<values.length();i++)if(target.equals(values.getString(i)))exists=true;if(!exists)throw new Exception("Library folder does not exist.");}
+  File meta=store.safe(store.indexes,fileName+".json");if(!meta.exists())throw new Exception("Library metadata not found.");
+  JSONObject value=new JSONObject(Store.read(meta)).put("folder",target).put("modified",System.currentTimeMillis());Store.write(meta,value.toString(),false);return true;
+ }
+ public synchronized File[] listInFolder(String folder)throws Exception{
+  String wanted=folder==null?"":folder;java.util.ArrayList<File> result=new java.util.ArrayList<>();
+  for(File file:list())if(file.isFile()){File meta=store.safe(store.indexes,file.getName()+".json");String current="";if(meta.exists())try{current=new JSONObject(Store.read(meta)).optString("folder","");}catch(Exception ignored){}if(wanted.equals(current))result.add(file);}
+  return result.toArray(new File[0]);
+ }
+
  public synchronized boolean delete(String name)throws Exception{
   File file=store.safe(store.library,name);
   if(!name.endsWith(".attribution.txt")){File side=store.safe(store.library,name+".attribution.txt");if(side.exists())delete(name+".attribution.txt");}
