@@ -64,7 +64,7 @@ jobs:
           cp "$model" app/src/main/assets/tts/southern_english_male/model.onnx
           cp "$tokens" app/src/main/assets/tts/southern_english_male/tokens.txt
           cp -a "$espeak"/. app/src/main/assets/espeak-ng-data/
-          curl --fail --location --retry 3 https://raw.githubusercontent.com/csukuangfj/piper-phonemize/v1.6.1/LICENSE.md -o app/src/main/assets/tts/southern_english_male/PIPER_PHONEMIZE_GPL3.txt
+          curl --fail --location --retry 3 https://www.gnu.org/licenses/gpl-3.0.txt -o app/src/main/assets/tts/southern_english_male/PIPER_PHONEMIZE_GPL3.txt
           cat > app/src/main/assets/tts/southern_english_male/VOICE_LICENSE.txt <<'EOF'
           Voice: Southern English Male (English, Great Britain), medium quality, 8 speakers.
           Model repository: https://huggingface.co/csukuangfj/vits-piper-en_GB-southern_english_male-medium
@@ -83,7 +83,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-provider: basic
+          cache-read-only: false
 
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
