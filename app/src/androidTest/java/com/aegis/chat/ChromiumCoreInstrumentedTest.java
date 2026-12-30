@@ -42,6 +42,16 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void scheduledTasksCanBeQueuedAndCancelled() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    TaskQueue queue=new TaskQueue(context,new Store(context));
+    org.json.JSONObject task=queue.enqueue("Smoke task","Do not execute this smoke test task.",System.currentTimeMillis()+3600000L,"once");
+    String id=task.getString("id");
+    assertTrue(queue.remove(id));
+    org.json.JSONArray remaining=queue.list();
+    for(int i=0;i<remaining.length();i++)assertNotEquals(id,remaining.getJSONObject(i).optString("id"));
+  }
+
   @Test public void bundledOfflineVoiceProducesPlayableWav() throws Exception {
     Context context=ApplicationProvider.getApplicationContext();
     OfflineVoice voice=new OfflineVoice(context);
