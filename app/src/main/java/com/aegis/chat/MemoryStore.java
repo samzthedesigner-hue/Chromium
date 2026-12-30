@@ -15,6 +15,6 @@ public class MemoryStore {
     a.put(new JSONObject().put("id",UUID.randomUUID().toString()).put("fact",fact.trim()).put("source",source==null?"user":source).put("created",System.currentTimeMillis()));
     Store.write(f,new JSONObject().put("version",1).put("facts",a).toString(),false);
   }
-  public synchronized JSONArray list()throws Exception{File f=data();return f.exists()?new JSONObject(Store.read(f)).optJSONArray("facts"):new JSONArray();}
+  public synchronized void forget(String id)throws Exception{JSONArray a=list(),b=new JSONArray();for(int i=0;i<a.length();i++)if(!a.getJSONObject(i).optString("id").equals(id))b.put(a.getJSONObject(i));Store.write(data(),new JSONObject().put("version",1).put("facts",b).toString(),false);}\n  public synchronized JSONArray list()throws Exception{File f=data();return f.exists()?new JSONObject(Store.read(f)).optJSONArray("facts"):new JSONArray();}
   public synchronized String context(int maxChars)throws Exception{JSONArray a=list();StringBuilder b=new StringBuilder();for(int i=Math.max(0,a.length()-40);i<a.length();i++){String x=a.getJSONObject(i).optString("fact");if(b.length()+x.length()>maxChars)break;b.append("- ").append(x).append('\n');}return b.toString();}
 }
