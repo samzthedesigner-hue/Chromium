@@ -127,7 +127,7 @@ public final class McpClient {
 
   private static boolean validTool(JSONObject tool){
     String name=tool.optString("name");JSONObject schema=tool.optJSONObject("inputSchema");
-    return name.matches("[A-Za-z0-9_.-]{1,128}")&&schema!=null&&schema.toString().length()<=20000;
+    return name!=null&&!name.trim().isEmpty()&&name.length()<=128&&!name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")&&schema!=null&&schema.toString().length()<=20000;
   }
 
   private static final ThreadLocal<String> LAST_SESSION=new ThreadLocal<>();
