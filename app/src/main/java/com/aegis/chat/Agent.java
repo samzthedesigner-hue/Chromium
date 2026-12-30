@@ -67,6 +67,10 @@ public class Agent {
     String model = p.getString("agent_model","openai/gpt-oss-20b");
     JSONArray defs = new JSONArray();
     tools.addDefs(defs);
+    if(model.startsWith("openai/gpt-oss")){
+      if(p.getBoolean("groq_browser_search",false))defs.put(new JSONObject().put("type","browser_search"));
+      if(p.getBoolean("groq_code_interpreter",false))defs.put(new JSONObject().put("type","code_interpreter"));
+    }
     for (int step=0; step<maxSteps && !cancelled; step++) {
       completePendingTools(msgs,tools,listener,checkpoint);
       listener.status("Reasoning · step "+(step+1));
