@@ -7,15 +7,15 @@ Open with Android Studio or run `gradle assembleDebug assembleRelease`. The GitH
 
 ## Architecture
 - **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
-- **Native tools**: safe calculator, isolated JavaScript interpreter (no Java/Android/network/filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
+- **Native tools**: safe calculator, isolated JavaScript interpreter and restricted Python AST interpreter (no user-code imports, attributes, Java/Android, network or filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
 - **Library**: separate reusable private file store with metadata/hash index.
 - **Memory**: separate persistent fact store.
 - **Tasks**: persistent queue, Android AlarmManager scheduling and foreground execution service. Android may defer background alarms under system power policy; no app-imposed daily task counter.
 - **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
 - **Voice**: Android speech recognition and Android Text-to-Speech; no large bundled model assets. The system TTS voice depends on voices installed on the device, and users can choose among installed English voices.
 - **Audio attachments**: Android 13+ on-device speech recognition can transcribe compatible imported audio files using Android's audio-source input; availability depends on the device's installed recognizer. Video audio is extracted locally where its codec/container is supported. Older Android versions retain microphone dictation but cannot use this file-input path.
-- **Camera**: captures full-resolution photos into the private Library using Android's camera app; OCR/image analysis runs when attached to a chat.
-- **Code execution scope**: the built-in interpreter currently executes sandboxed JavaScript only; Python execution is not included.
+- **Camera and document scanner**: captures full-resolution photos into the private Library and provides Google's on-device ML Kit multi-page scanner with crop, perspective correction, filters and PDF/JPEG output. The scanner UI and models are dynamically supplied by Google Play services; first use may require a download.
+- **Code execution scope**: the app includes sandboxed JavaScript plus a restricted Python subset interpreter. The Python interpreter allows arithmetic, collections, variables, conditionals, bounded loops, and selected numeric/statistical functions; imports, arbitrary attribute access, file/network/process APIs, and Java/Android access are blocked. This is deliberately not unrestricted CPython.
 - **Image research**: Wikimedia Commons results include source/license/creator metadata; saved images receive a separate attribution record in the Library.
 
 The app requests access to files through Android's Storage Access Framework. API keys are configured in app Settings and are never stored in GitHub Actions.
