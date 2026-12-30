@@ -57,6 +57,11 @@ public final class TaskWorker extends Worker {
         new TaskScheduler(getApplicationContext()).scheduleContinuation(id,runAt);
         return Result.success();
       }
+      if(!new AutonomyManager(getApplicationContext()).backgroundEnabled()){
+        queue.update(id,"paused","Paused by Manual autonomy mode. Change autonomy mode and resume this task to allow unattended execution.");
+        notifyResult("Task paused by Manual autonomy mode: "+task.optString("title"));
+        return Result.success();
+      }
 
       Agent agent=new Agent();
       activeAgent=agent;
