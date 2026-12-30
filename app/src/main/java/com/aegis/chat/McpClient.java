@@ -105,34 +105,67 @@ public final class McpClient {
   }
 
   private static Session initialize(JSONObject manifest,java.util.Map<String,String> credentials)throws Exception{
-    LAST_SESSION.set("");
-    try{
-      JSONObject params=new JSONObject().put("_meta",metadata(CURRENT_PROTOCOL));
-      JSONObject discovery=request(manifest,credentials,new Session("",CURRENT_PROTOCOL),"server/discover",params,true);
-      JSONArray supported=discovery.optJSONArray("supportedVersions");
-      boolean compatible=false;
-      if(supported!=null)for(int i=0;i<supported.length();i++)if(CURRENT_PROTOCOL.equals(supported.optString(i)))compatible=true;
-      if(!compatible)throw new Exception("MCP server does not advertise protocol "+CURRENT_PROTOCOL+".");
-      return new Session("",CURRENT_PROTOCOL);
-    }catch(Exception statelessFailure){
-      String[] legacyVersions={"2025-11-25","2025-06-18","2025-03-26"};
-      Exception last=statelessFailure;
-      for(String requested:legacyVersions){
-        try{
-          LAST_SESSION.set("");
-          JSONObject params=new JSONObject().put("protocolVersion",requested)
-            .put("capabilities",new JSONObject())
-            .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
-          JSONObject result=request(manifest,credentials,new Session("",""),"initialize",params,true);
-          String version=result.optString("protocolVersion",requested);
-          if(!version.equals(requested))throw new Exception("MCP server negotiated unsupported protocol version: "+version);
-          Session initialized=new Session(LAST_SESSION.get(),version);
-          notifyInitialized(manifest,credentials,initialized);
-          return initialized;
-        }catch(Exception failure){last=failure;}
+    JSONArray advertised=manifest.optJSONArray("supportedProtocolVersions");
+    boolean hasAdvertised=advertised!=null&&advertised.length()>0;
+    boolean modernAllowed=!hasAdvertised||contains(advertised,CURRENT_PROTOCOL);
+    if(modernAllowed){
+      LAST_SESSION.set("");
+      try{
+        JSONObject params=new JSONObject().put("_meta",metadata(CURRENT_PROTOCOL));
+        JSONObject discovery=request(manifest,credentials,new Session("",CURRENT_PROTOCOL),"server/discover",params,true);
+        JSONArray supported=discovery.optJSONArray("supportedVersions");
+        if(supported==null||!contains(supported,CURRENT_PROTOCOL))
+          throw new Exception("MCP server does not advertise protocol "+CURRENT_PROTOCOL+".");
+        return new Session("",CURRENT_PROTOCOL);
+      }catch(Exception statelessFailure){
+        if(!isProtocolNegotiationFailure(statelessFailure))throw statelessFailure;
       }
-      throw new Exception("MCP server supports neither the current stateless protocol nor compatible session-based versions: "+last.getMessage(),last);
     }
+    java.util.ArrayList<String> candidates=new java.util.ArrayList<>();
+    if(hasAdvertised){
+      for(String candidate:LEGACY_PROTOCOLS)if(contains(advertised,candidate))candidates.add(candidate);
+    }else{
+      for(String candidate:LEGACY_PROTOCOLS)candidates.add(candidate);
+    }
+    if(candidates.isEmpty())throw new Exception("The MCP server does not advertise a supported Streamable HTTP protocol version.");
+    Exception last=null;
+    for(String candidate:candidates){
+      LAST_SESSION.set("");
+      try{
+        JSONObject params=new JSONObject().put("protocolVersion",candidate)
+          .put("capabilities",new JSONObject())
+          .put("clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
+        JSONObject result=request(manifest,credentials,new Session("",""),"initialize",params,true);
+        String version=result.optString("protocolVersion",candidate);
+        if(!isLegacyProtocol(version))throw new Exception("Unsupported MCP protocol version: "+version);
+        if(hasAdvertised&&!contains(advertised,version))throw new Exception("MCP server selected an unadvertised protocol version: "+version);
+        Session initialized=new Session(LAST_SESSION.get(),version);
+        notifyInitialized(manifest,credentials,initialized);
+        return initialized;
+      }catch(Exception failure){
+        last=failure;
+        if(!isProtocolNegotiationFailure(failure))throw failure;
+      }
+    }
+    throw last==null?new Exception("MCP protocol negotiation failed."):last;
+  }
+
+  private static boolean contains(JSONArray values,String wanted){
+    if(values==null||wanted==null)return false;
+    for(int i=0;i<values.length();i++)if(wanted.equals(values.optString(i)))return true;
+    return false;
+  }
+
+  private static boolean isLegacyProtocol(String version){
+    for(String candidate:LEGACY_PROTOCOLS)if(candidate.equals(version))return true;
+    return false;
+  }
+
+  private static boolean isProtocolNegotiationFailure(Exception error){
+    String message=error==null?"":String.valueOf(error.getMessage()).toLowerCase(Locale.US);
+    return message.contains("unsupported protocol")||message.contains("unsupportedprotocolversion")||
+      message.contains("mcp -32022")||message.contains("mcp http 400")||message.contains("mcp http 404")||
+      message.contains("does not advertise protocol");
   }
 
   private static JSONObject metadata(String protocol)throws Exception{
@@ -215,7 +248,7 @@ public final class McpClient {
       int status=connection.getResponseCode();
       if(status==401||status==403)throw new Exception("MCP server requires authentication. Bind a compatible token in Chromium Vault.");
       if(status>=300&&status<400)throw new Exception("MCP endpoint redirect blocked for security.");
-      if(status==202)return new JSONObject();
+      if(status==202){if(method.startsWith("notifications/"))return new JSONObject();throw new Exception("MCP server returned HTTP 202 without a response to "+method+".");}
       if(method.startsWith("notifications/")&&status<300)return new JSONObject();
       if(status>=400)throw new Exception("MCP HTTP "+status+": "+read(connection.getErrorStream(),500000));
       String sessionId=connection.getHeaderField("MCP-Session-Id");
