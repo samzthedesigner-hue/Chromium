@@ -43,6 +43,32 @@ jobs:
           yes | sdkmanager --licenses >/dev/null
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Fetch pinned offline British male TTS model
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=/tmp/chromium-british-voice.tar.bz2
+          url=https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_GB-southern_english_male-medium-int8.tar.bz2
+          curl --fail --location --retry 3 "$url" -o "$archive"
+          test "$(stat -c '%s' "$archive")" -eq 23601346
+          mkdir -p /tmp/chromium-british-voice
+          tar -xjf "$archive" -C /tmp/chromium-british-voice
+          model=$(find /tmp/chromium-british-voice -type f -name '*.onnx' -print -quit)
+          tokens=$(find /tmp/chromium-british-voice -type f -name 'tokens.txt' -print -quit)
+          test -n "$model" && test -s "$model"
+          test -n "$tokens" && test -s "$tokens"
+          mkdir -p app/src/main/assets/tts/southern_english_male
+          cp "$model" app/src/main/assets/tts/southern_english_male/model.onnx
+          cp "$tokens" app/src/main/assets/tts/southern_english_male/tokens.txt
+          cat > app/src/main/assets/tts/southern_english_male/VOICE_LICENSE.txt <<'EOF'
+          Voice: Southern English Male (English, Great Britain), medium quality, 8 speakers.
+          Model repository: https://huggingface.co/csukuangfj/vits-piper-en_GB-southern_english_male-medium
+          Model license: Apache-2.0.
+          Runtime: sherpa-onnx, Apache-2.0.
+          Phonemizer: piper-phonemize; see its upstream license.
+          Model is downloaded during GitHub Actions builds and bundled in the APK.
+          EOF
+
       - name: Test restricted Python interpreter
         run: python -m unittest discover -s app/src/test/python -p 'test_*.py'
 
