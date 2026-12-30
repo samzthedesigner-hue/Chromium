@@ -3,10 +3,40 @@ import org.json.*;import java.io.*;import java.security.MessageDigest;import jav
 /** Reusable private Library with durable metadata, checksums and extracted-text index. */
 public class LibraryStore{
  private final Store store;public LibraryStore(Store s){store=s;}
- public synchronized JSONObject importFile(String name,InputStream input,String mime)throws Exception{File target=store.safe(store.library,name),tmp=new File(target.getParentFile(),target.getName()+".part");MessageDigest md=MessageDigest.getInstance("SHA-256");long size=0;try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}}if(target.exists())target.delete();if(!tmp.renameTo(target))throw new IOException("Could not commit Library file");String hash=hex(md.digest());for(String suffix:new String[]{".txt",".analysis.txt",".ocr.txt",".attribution.txt"}){File stale=store.safe(store.indexes,target.getName()+suffix);if(stale.exists())stale.delete();}JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hash).put("modified",System.currentTimeMillis());Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);try{String text=extractIndex(target);if(text!=null)Store.write(store.safe(store.indexes,target.getName()+".txt"),text,false);}catch(Exception indexing){meta.put("indexError",indexing.getMessage()==null?"Indexing failed":indexing.getMessage());Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);}return meta;}
+ public synchronized JSONObject importFile(String name,InputStream input,String mime)throws Exception{
+  File target=store.safe(store.library,name);
+  if(!name.endsWith(".attribution.txt")){File side=store.safe(store.library,name+".attribution.txt");if(side.exists())delete(name+".attribution.txt");}
+  File tmp=new File(target.getParentFile(),target.getName()+".part");MessageDigest md=MessageDigest.getInstance("SHA-256");long size=0;
+  try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}}
+  if(target.exists())target.delete();if(!tmp.renameTo(target))throw new IOException("Could not commit Library file");
+  String hash=hex(md.digest());
+  for(String suffix:new String[]{".txt",".analysis.txt",".ocr.txt"}){File stale=store.safe(store.indexes,target.getName()+suffix);if(stale.exists())stale.delete();}
+  JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hash).put("modified",System.currentTimeMillis());
+  Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);
+  try{String text=extractIndex(target);if(text!=null)Store.write(store.safe(store.indexes,target.getName()+".txt"),text,false);}
+  catch(Exception indexing){meta.put("indexError",indexing.getMessage()==null?"Indexing failed":indexing.getMessage());Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);}
+  return meta;
+ }
  public synchronized File[] list(){File[] f=store.library.listFiles();return f==null?new File[0]:f;}
- public synchronized boolean delete(String name)throws Exception{File f=store.safe(store.library,name);for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt",".attribution.txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())idx.delete();}return !f.exists()||f.delete();}
- public synchronized boolean rename(String oldName,String newName)throws Exception{File a=store.safe(store.library,oldName),b=store.safe(store.library,newName);if(!a.exists()||b.exists())return false;if(!a.renameTo(b))return false;for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){File x=store.safe(store.indexes,oldName+suffix),y=store.safe(store.indexes,newName+suffix);if(x.exists())x.renameTo(y);}File meta=store.safe(store.indexes,newName+".json");if(meta.exists()){JSONObject m=new JSONObject(Store.read(meta)).put("name",newName).put("modified",System.currentTimeMillis());Store.write(meta,m.toString(),false);}return true;}
+ public synchronized boolean delete(String name)throws Exception{
+  File file=store.safe(store.library,name);
+  if(!name.endsWith(".attribution.txt")){File side=store.safe(store.library,name+".attribution.txt");if(side.exists())delete(name+".attribution.txt");}
+  for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())idx.delete();}
+  return !file.exists()||file.delete();
+ }
+ public synchronized boolean rename(String oldName,String newName)throws Exception{
+  File source=store.safe(store.library,oldName),target=store.safe(store.library,newName);
+  if(!source.exists()||target.exists())return false;
+  if(!source.renameTo(target))return false;
+  for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){
+    File from=store.safe(store.indexes,oldName+suffix),to=store.safe(store.indexes,newName+suffix);
+    if(from.exists())from.renameTo(to);
+  }
+  File meta=store.safe(store.indexes,newName+".json");
+  if(meta.exists()){JSONObject value=new JSONObject(Store.read(meta)).put("name",newName).put("modified",System.currentTimeMillis());Store.write(meta,value.toString(),false);}
+  if(!oldName.endsWith(".attribution.txt")){String oldSide=oldName+".attribution.txt",newSide=newName+".attribution.txt";File side=store.safe(store.library,oldSide);if(side.exists())rename(oldSide,newSide);}
+  return true;
+ }
  public synchronized String readText(String name)throws Exception{File idx=store.safe(store.indexes,name+".txt");if(idx.exists())return Store.read(idx);File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;}
  public synchronized String searchText(String query,int limit)throws Exception{
   if(query==null||query.trim().isEmpty())return "Enter search terms.";
