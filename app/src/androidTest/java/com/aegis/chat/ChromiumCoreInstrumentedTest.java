@@ -410,4 +410,26 @@ public class ChromiumCoreInstrumentedTest {
     catch(Exception expected){assertTrue(expected.getMessage().contains("safe JavaScript integers"));}
   }
 
+
+  @Test public void advertisedPersistentMemoryToolsExecute() throws Exception {
+    android.content.Context context=androidx.test.core.app.ApplicationProvider.getApplicationContext();
+    Store store=new Store(context);MemoryStore memory=new MemoryStore(store);
+    String fact="Chromium memory dispatch test "+java.util.UUID.randomUUID();
+    memory.remember(fact,"test");
+    try{
+      Tools tools=new Tools(store,what->true);
+      String listed=tools.run("memory_list","{}");
+      assertTrue(listed.contains(fact));
+      org.json.JSONArray facts=memory.list();String id=null;
+      for(int i=0;i<facts.length();i++)if(fact.equals(facts.getJSONObject(i).optString("fact")))id=facts.getJSONObject(i).optString("id");
+      assertNotNull(id);
+      assertTrue(tools.run("memory_forget",new org.json.JSONObject().put("id",id).toString()).contains("Removed"));
+      assertFalse(tools.run("memory_list","{}").contains(fact));
+      assertTrue(tools.run("memory_consolidate","{}").contains("duplicate memory fact"));
+    }finally{
+      org.json.JSONArray facts=memory.list();
+      for(int i=0;i<facts.length();i++)if(fact.equals(facts.getJSONObject(i).optString("fact")))memory.forget(facts.getJSONObject(i).optString("id"));
+    }
+  }
+
 }
