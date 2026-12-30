@@ -69,10 +69,6 @@ public class Agent {
     if(model.toLowerCase(java.util.Locale.US).contains("compound"))throw new Exception("Groq Compound models are not supported in Chromium. Choose a non-Compound reasoning model.");
     JSONArray defs = new JSONArray();
     tools.addDefs(defs);
-    if(model.startsWith("openai/gpt-oss")){
-      if(p.getBoolean("groq_browser_search",false))defs.put(new JSONObject().put("type","browser_search"));
-      if(p.getBoolean("groq_code_interpreter",false))defs.put(new JSONObject().put("type","code_interpreter"));
-    }
     for (int step=0; step<maxSteps && !cancelled; step++) {
       completePendingTools(msgs,tools,listener,checkpoint);
       if(checkpoint!=null)compactMessages(msgs);
