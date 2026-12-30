@@ -2,6 +2,7 @@ name: Chromium Android Build
 
 on:
   push:
+    branches: ['main']
     tags: ['v*']
   workflow_dispatch:
 
@@ -16,7 +17,7 @@ jobs:
   android:
     name: Build and test Android app
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
