@@ -3,7 +3,7 @@
 Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-Open with Android Studio or run `gradle assembleDebug assembleRelease`. The GitHub Actions workflow builds APKs, enforces a 150 MiB maximum, and publishes tagged builds as GitHub Releases.
+Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds separate arm64-v8a and x86_64 debug/release APKs, runs tests/lint, enforces a 150 MiB maximum per APK, and publishes tagged builds as GitHub Releases. Use the arm64-v8a release APK on most Android phones.
 
 ## Architecture
 - **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
