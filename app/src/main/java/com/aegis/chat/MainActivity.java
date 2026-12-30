@@ -15,7 +15,51 @@ public class MainActivity extends Activity {
  private void flushPlain(LinearLayout parent,StringBuilder plain){if(plain.length()==0)return;TextView t=new TextView(this);t.setText(Markdown.render(plain.toString()));t.setTextColor(0xfff1f3f8);t.setTextSize(prefs.getInt("size",16));t.setTextIsSelectable(true);parent.addView(t);plain.setLength(0);}
  private void newChat(){if(agent!=null)return;history=new JSONArray();chatId=String.valueOf(System.currentTimeMillis());feed.removeAllViews();LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setGravity(Gravity.CENTER);hero.setPadding(12,48,12,48);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.chromium_icon);hero.addView(logo,new LinearLayout.LayoutParams(88,88));TextView title=new TextView(this);title.setText("Chromium");title.setTextColor(0xfff1f3f8);title.setTextSize(25);title.setGravity(Gravity.CENTER);hero.addView(title);TextView subtitle=new TextView(this);subtitle.setText("Your assistant. Your tools. Your workspace.");subtitle.setTextColor(0xff9ca6b8);subtitle.setGravity(Gravity.CENTER);hero.addView(subtitle);feed.addView(hero,new LinearLayout.LayoutParams(-1,-2));}
  private void add(String role,String text){try{history.put(new JSONObject().put("role",role).put("content",text));String title="New conversation";for(int i=0;i<history.length();i++){JSONObject item=history.optJSONObject(i);if(item!=null&&"user".equals(item.optString("role"))){title=item.optString("content","New conversation");break;}}title=title.length()>48?title.substring(0,48):title;store.saveChat(chatId,new JSONObject().put("title",title).put("messages",history));}catch(Exception e){status.setText("Chat save failed: "+e.getMessage());}bubble(text,role.equals("user"));}
- private void send(){if(agent!=null){agent.cancel();status.setText("Stopping…");return;}String text=input.getText().toString().trim();if(text.isEmpty()&&pendingAttachments.isEmpty())return;if(groqKey().isEmpty()){settings();return;}if(importingCount>0){status.setText("Wait for the selected files to finish importing.");return;}final java.util.ArrayList<String> attached=new java.util.ArrayList<>(pendingAttachments);pendingAttachments.clear();refreshAttachmentTray();input.setText("");String visible=text+(attached.isEmpty()?"":"\n[Attachments: "+android.text.TextUtils.join(", ",attached)+"]");add("user",visible);send.setText("Stop");Agent a=agent=new Agent();JSONArray snapshot=new JSONArray(history.toString());Tools tool=new Tools(store,this::confirm);new Thread(()->{String answer;try{if(!attached.isEmpty()){StringBuilder context=new StringBuilder(text);for(String fileName:attached){try{File file=store.safe(store.library,fileName);String lower=fileName.toLowerCase();String extracted=(lower.endsWith(".png")||lower.endsWith(".jpg")||lower.endsWith(".jpeg")||lower.endsWith(".webp")||lower.endsWith(".pdf")||lower.endsWith(".mp4")||lower.endsWith(".mkv")||lower.endsWith(".mov")||lower.endsWith(".webm")||lower.endsWith(".3gp")||lower.endsWith(".3gpp")||lower.endsWith(".m4v")||lower.endsWith(".avi")||lower.endsWith(".mp3")||lower.endsWith(".m4a")||lower.endsWith(".aac")||lower.endsWith(".wav")||lower.endsWith(".ogg")||lower.endsWith(".flac")||lower.endsWith(".amr")||lower.endsWith(".oga")||lower.endsWith(".opus")||lower.endsWith(".aiff")||lower.endsWith(".aif")||lower.endsWith(".caf")||lower.endsWith(".m4b"))?MediaAnalyzer.analyze(this,file):library.readText(fileName);context.append("\n\n[Attached file: ").append(fileName).append("]\n").append(extracted.length()>12000?extracted.substring(0,12000):extracted);}catch(Exception ex){context.append("\n[Attached file ").append(fileName).append(" could not be read: ").append(ex.getMessage()).append("]");}}snapshot.put(snapshot.length()-1,new JSONObject().put("role","user").put("content",context.toString()));}answer=a.run(prefs,store,tool,snapshot,s->runOnUiThread(()->status.setText(s)));}catch(Exception e){answer=a.cancelled?"Stopped.":"Error: "+e.getMessage();}String result=answer;runOnUiThread(()->{agent=null;send.setText("Send");status.setText("");add("assistant",result);});}).start();}
+ private void send(){
+  if(agent!=null){agent.cancel();status.setText("Stopping…");return;}
+  String text=input.getText().toString().trim();
+  if(text.isEmpty()&&pendingAttachments.isEmpty())return;
+  if(groqKey().isEmpty()){settings();return;}
+  if(importingCount>0){status.setText("Wait for the selected files to finish importing.");return;}
+  final java.util.ArrayList<String> attached=new java.util.ArrayList<>(pendingAttachments);
+  pendingAttachments.clear();refreshAttachmentTray();input.setText("");
+  String visible=text+(attached.isEmpty()?"":"\\n[Attachments: "+android.text.TextUtils.join(", ",attached)+"]");
+  add("user",visible);send.setText("Stop");
+  Agent a=agent=new Agent();
+  JSONArray snapshot=new JSONArray(history.toString());
+  Tools tool=new Tools(store,this::confirm);
+  new Thread(()->{
+    String answer;
+    try{
+      if(!attached.isEmpty()){
+        StringBuilder context=new StringBuilder(text);
+        for(String fileName:attached){
+          try{
+            File file=store.safe(store.library,fileName);String lower=fileName.toLowerCase();
+            String extracted=(lower.endsWith(".png")||lower.endsWith(".jpg")||lower.endsWith(".jpeg")||lower.endsWith(".webp")||
+              lower.endsWith(".pdf")||lower.endsWith(".mp4")||lower.endsWith(".mkv")||lower.endsWith(".mov")||lower.endsWith(".webm")||
+              lower.endsWith(".3gp")||lower.endsWith(".3gpp")||lower.endsWith(".m4v")||lower.endsWith(".avi")||
+              lower.endsWith(".mp3")||lower.endsWith(".m4a")||lower.endsWith(".aac")||lower.endsWith(".wav")||
+              lower.endsWith(".ogg")||lower.endsWith(".flac")||lower.endsWith(".amr")||lower.endsWith(".oga")||
+              lower.endsWith(".opus")||lower.endsWith(".aiff")||lower.endsWith(".aif")||lower.endsWith(".caf")||lower.endsWith(".m4b"))
+              ?MediaAnalyzer.analyze(this,file):library.readText(fileName);
+            context.append("\\n\\n[Attached file: ").append(fileName).append("]\\n")
+              .append(extracted.length()>12000?extracted.substring(0,12000):extracted);
+          }catch(Exception ex){
+            context.append("\\n[Attached file ").append(fileName).append(" could not be read: ").append(ex.getMessage()).append("]");
+          }
+        }
+        try{
+          JSONObject replacement=new JSONObject().put("role","user").put("content",context.toString());
+          snapshot.put(snapshot.length()-1,replacement);
+        }catch(org.json.JSONException jsonError){throw new IllegalStateException("Could not prepare attached-file context.",jsonError);}
+      }
+      answer=a.run(prefs,store,tool,snapshot,s->runOnUiThread(()->status.setText(s)));
+    }catch(Exception e){answer=a.cancelled?"Stopped.":"Error: "+e.getMessage();}
+    String result=answer;
+    runOnUiThread(()->{agent=null;send.setText("Send");status.setText("");add("assistant",result);});
+  },"Chromium-Chat").start();
+ }
  private boolean confirm(String what){final CountDownLatch latch=new CountDownLatch(1);final boolean[] yes={false};runOnUiThread(()->new AlertDialog.Builder(this).setMessage(what).setPositiveButton("Confirm",(d,w)->yes[0]=true).setNegativeButton("Cancel",null).setOnDismissListener(d->latch.countDown()).show());try{latch.await();}catch(InterruptedException e){Thread.currentThread().interrupt();}return yes[0];}
  private void showChats(){File[] fs=store.chatList();String[] names=new String[fs.length];for(int i=0;i<fs.length;i++)try{names[i]=new JSONObject(Store.read(fs[i])).optString("title",fs[i].getName());}catch(Exception e){names[i]=fs[i].getName();}new AlertDialog.Builder(this).setTitle("Conversations").setItems(names,(d,i)->openChat(fs[i])).setPositiveButton("Close",null).show();}
  private void openChat(File f){try{history=new JSONObject(Store.read(f)).getJSONArray("messages");chatId=f.getName().replace(".json","");feed.removeAllViews();for(int i=0;i<history.length();i++){JSONObject m=history.getJSONObject(i);bubble(m.optString("content"),m.optString("role").equals("user"));}}catch(Exception e){status.setText("Could not open chat: "+e.getMessage());}}
@@ -32,7 +76,7 @@ public class MainActivity extends Activity {
      for(String line:lines){int at=line.indexOf(": ");if(at<=0)continue;String name=line.substring(0,at);names.add(name);rows.add(line);}
      runOnUiThread(()->{
       if(rows.isEmpty()){new AlertDialog.Builder(this).setTitle("Library search").setMessage(raw).setPositiveButton("Close",null).show();return;}
-      new AlertDialog.Builder(this).setTitle("Library results").setItems(rows.toArray(new String[0]),(x,index)->preview(store.safe(store.library,names.get(index)))).setPositiveButton("Close",null).show();
+      new AlertDialog.Builder(this).setTitle("Library results").setItems(rows.toArray(new String[0]),(x,index)->{try{preview(store.safe(store.library,names.get(index)));}catch(Exception openError){status.setText("Could not open Library result: "+openError.getMessage());}}).setPositiveButton("Close",null).show();
      });
     }catch(Exception e){runOnUiThread(()->status.setText("Library search failed: "+e.getMessage()));}
    },"Chromium-Library-Search").start();
