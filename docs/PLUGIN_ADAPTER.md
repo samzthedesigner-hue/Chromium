@@ -1,6 +1,6 @@
 # Chromium declarative adapter manifest
 
-Plugins are **installable adapter descriptions**, not downloaded executable code. Chromium does not bundle provider-specific integrations. Search the web from the app for compatible adapter projects and manifests, review a provider's manifest, then paste its HTTPS manifest URL into Install.
+Plugins are installable adapter descriptions, not downloaded executable code. Chromium does not bundle provider-specific integrations. Search for a compatible adapter, review its HTTPS manifest, then paste the manifest URL into Plugins & adapters → Install manifest.
 
 Example manifest:
 
@@ -10,7 +10,6 @@ Example manifest:
   "name": "Example service",
   "version": "1.0.0",
   "description": "Example API adapter",
-  "credentialKey": "example_service",
   "actions": [
     {
       "name": "list_items",
@@ -20,7 +19,7 @@ Example manifest:
       "parameters": {
         "type": "object",
         "properties": {
-          "limit": { "type": "integer", "description": "Maximum items" }
+          "limit": { "type": "string", "description": "Maximum items" }
         }
       }
     }
@@ -28,4 +27,16 @@ Example manifest:
 }
 ```
 
-The user stores the credential under the matching name in Chromium's Vault. The adapter receives it only when its action is invoked. Adapter manifests must use HTTPS; local/private network hosts and redirects are blocked. The runtime only supports declarative HTTPS GET/POST/PUT actions; it does not download or execute APK, DEX, scripts, or arbitrary plugin code. Review third-party manifests before installing them.
+## Credential binding
+
+A manifest cannot choose or read a Vault entry. After installation, open Installed adapters, select the adapter, choose **Bind / change Vault credential**, and explicitly select the credential name you previously saved in Chromium Vault. The secret itself stays encrypted in Vault; the manifest stores only the selected credential's name. Never place API keys, passwords or tokens inside a manifest.
+
+## Security and supported operations
+
+- Manifest and action URLs must use HTTPS. Private/local IP hosts and redirects are blocked.
+- Supported HTTP methods are GET, POST, PUT and DELETE.
+- Mutating POST/PUT/DELETE actions require an in-app confirmation in foreground chats.
+- Background research can invoke GET actions only.
+- Credentials are sent only after the user binds a Vault entry to that adapter.
+- Adapters are declarative; Chromium never downloads or executes APKs, DEX, scripts or arbitrary plugin code.
+- Review third-party manifests and the destination service before installing or binding credentials.
