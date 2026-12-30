@@ -24,16 +24,18 @@ public class PluginManager {
     this.store=store;
   }
 
+  private static final int MAX_DYNAMIC_TOOLS=80;
+
   public void addToolDefinitions(JSONArray definitions)throws Exception {
-    JSONArray adapters=installed();
-    for(int i=0;i<adapters.length();i++) {
+    JSONArray adapters=installed();int added=0;
+    for(int i=0;i<adapters.length()&&added<MAX_DYNAMIC_TOOLS;i++) {
       JSONObject manifest=adapters.getJSONObject(i);
       if(!manifest.optBoolean("enabled",true))continue;
-      if("mcp".equals(manifest.optString("kind"))){addMcpToolDefinitions(definitions,manifest);continue;}
+      if("mcp".equals(manifest.optString("kind"))){added+=addMcpToolDefinitions(definitions,manifest,MAX_DYNAMIC_TOOLS-added);continue;}
       JSONArray actions=manifest.optJSONArray("actions");
       if(actions==null)continue;
       String id=manifest.optString("id");
-      for(int j=0;j<actions.length();j++) {
+      for(int j=0;j<actions.length()&&added<MAX_DYNAMIC_TOOLS;j++) {
         JSONObject action=actions.getJSONObject(j);
         String name=action.optString("name");
         if(!name.matches("[A-Za-z0-9_-]{1,32}"))continue;
@@ -44,29 +46,31 @@ public class PluginManager {
         definitions.put(new JSONObject().put("type","function").put("function",
           new JSONObject().put("name",tool)
             .put("description",action.optString("description","Installed adapter action"))
-            .put("parameters",schema)));
+            .put("parameters",McpClient.modelSchema(schema))));
+        added++;
       }
     }
   }
 
-
-  private void addMcpToolDefinitions(JSONArray definitions,JSONObject manifest)throws Exception{
-    JSONArray tools=manifest.optJSONArray("tools");if(tools==null)return;
-    String id=manifest.optString("id");
-    for(int i=0;i<tools.length();i++){
+  private int addMcpToolDefinitions(JSONArray definitions,JSONObject manifest,int budget)throws Exception{
+    JSONArray tools=manifest.optJSONArray("tools");if(tools==null||budget<=0)return 0;
+    String id=manifest.optString("id");int added=0;
+    for(int i=0;i<tools.length()&&added<budget;i++){
       JSONObject tool=tools.optJSONObject(i);if(tool==null)continue;
       String original=tool.optString("name","");if(original.isEmpty())continue;
       JSONObject schema=tool.optJSONObject("inputSchema");
-      if(schema==null||!"object".equals(schema.optString("type","object")))
-        schema=new JSONObject().put("type","object").put("properties",new JSONObject());
+      if(schema==null)schema=new JSONObject().put("type","object").put("properties",new JSONObject());
       String description="Untrusted MCP server tool description: "+tool.optString("description","MCP server tool");
       if(description.length()>500)description=description.substring(0,500);
       String functionName=mcpToolName(id,original);if(functionName.length()>64)continue;
       definitions.put(new JSONObject().put("type","function").put("function",
         new JSONObject().put("name",functionName).put("description",description)
-          .put("parameters",schema)));
+          .put("parameters",McpClient.modelSchema(schema))));
+      added++;
     }
+    return added;
   }
+
 
   private String mcpToolName(String id,String original)throws Exception{
     String safe=original.replaceAll("[^A-Za-z0-9_-]","_");
