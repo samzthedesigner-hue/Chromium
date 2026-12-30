@@ -107,7 +107,7 @@ public class Tools {
 
   private String encodeCsv(java.util.List<java.util.List<String>> rows){
     StringBuilder out=new StringBuilder();
-    for(java.util.List<String> row:rows){for(int i=0;i<row.size();i++){if(i>0)out.append(',');String value=row.get(i)==null?"":row.get(i);if(value.indexOf(',')>=0||value.indexOf('"')>=0||value.indexOf('\n')>=0||value.indexOf('\r')>=0)out.append('"').append(value.replace("\"",""\"")).append('"');else out.append(value);}out.append("\r\n");}
+    for(java.util.List<String> row:rows){for(int i=0;i<row.size();i++){if(i>0)out.append(',');String value=row.get(i)==null?"":row.get(i);if(value.indexOf(',')>=0||value.indexOf('"')>=0||value.indexOf('\n')>=0||value.indexOf('\r')>=0)out.append('"').append(value.replace("\"","\"\"")).append('"');else out.append(value);}out.append("\r\n");}
     return out.toString();
   }
 
