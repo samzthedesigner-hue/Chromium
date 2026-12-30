@@ -484,7 +484,7 @@ public final class McpClient {
     if(text.startsWith("{"))return new JSONObject(text);
     String[] lines=text.split("\\r?\\n");JSONObject last=null;StringBuilder data=new StringBuilder();
     for(String line:lines){
-      if(line.startsWith("data:")){if(data.length()>0)data.append('\\n');data.append(line.substring(5).trim());}
+      if(line.startsWith("data:")){if(data.length()>0)data.append('\n');data.append(line.substring(5).trim());}
       else if(line.isEmpty()&&data.length()>0){try{last=new JSONObject(data.toString());}catch(Exception ignored){}data.setLength(0);}
     }
     if(data.length()>0)try{last=new JSONObject(data.toString());}catch(Exception ignored){}
@@ -498,9 +498,9 @@ public final class McpClient {
     for(int i=0;i<content.length();i++){
       JSONObject item=content.optJSONObject(i);if(item==null)continue;
       String type=item.optString("type");
-      if("text".equals(type)){if(out.length()>0)out.append('\\n');out.append(item.optString("text",""));}
-      else if("resource".equals(type)){JSONObject resource=item.optJSONObject("resource");if(resource!=null){if(out.length()>0)out.append('\\n');out.append(resource.optString("text",resource.optString("uri","")));}}
-      else if("image".equals(type)){if(out.length()>0)out.append('\\n');out.append("[MCP tool returned an image resource; image payload omitted from text response.]");}
+      if("text".equals(type)){if(out.length()>0)out.append('\n');out.append(item.optString("text",""));}
+      else if("resource".equals(type)){JSONObject resource=item.optJSONObject("resource");if(resource!=null){if(out.length()>0)out.append('\n');out.append(resource.optString("text",resource.optString("uri","")));}}
+      else if("image".equals(type)){if(out.length()>0)out.append('\n');out.append("[MCP tool returned an image resource; image payload omitted from text response.]");}
     }
     return out.length()==0?content.toString():out.toString();
   }
