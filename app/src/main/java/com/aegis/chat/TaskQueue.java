@@ -50,7 +50,7 @@ public class TaskQueue {
     if(taskTitle.isEmpty()||taskTitle.length()>160)throw new Exception("Task title must contain 1–160 characters.");
     if(taskPrompt.isEmpty()||taskPrompt.length()>12000)throw new Exception("Task prompt must contain 1–12,000 characters.");
     String projectName=project==null?"":project.trim();
-    if(projectName.length()>80||projectName.contains("\n")||projectName.contains("\r"))throw new Exception("Project name must be 80 characters or fewer.");
+    if(projectName.length()>80||projectName.contains("\n")||projectName.contains("\r")||projectName.contains("/")||projectName.contains("\\"))throw new Exception("Project name must be 80 characters or fewer and cannot contain path separators.");
     String id=UUID.randomUUID().toString();long now=System.currentTimeMillis();
     if(runAt>now+157680000000L)throw new Exception("Task start time cannot be more than five years away.");
     JSONArray deps=dependencies==null?new JSONArray():dependencies;
