@@ -15,6 +15,8 @@ public class TaskService extends Service {
   private volatile Agent activeAgent;
   private volatile String activeTaskId;
   private volatile String cancelledTaskId;
+  private volatile String timedOutTaskId;
+  private PowerManager.WakeLock wakeLock;
 
   public static void requestCancel(Context context,String taskId){
     TaskService service=instance;
@@ -48,6 +50,7 @@ public class TaskService extends Service {
     if(running){String recoveryId=intent==null?null:intent.getStringExtra("task_id");if(recoveryId!=null)try{Store recoveryStore=new Store(this);File recoveryFile=recoveryStore.safe(recoveryStore.tasks,recoveryId+".json");if(recoveryFile.isFile()){String state=new JSONObject(Store.read(recoveryFile)).optString("state");if("queued".equals(state)||"retry".equals(state)||"running".equals(state))new TaskScheduler(this).schedule(recoveryId,System.currentTimeMillis()+300000L);}}catch(Exception ignored){}}
     if(!running) {
       running=true;
+      acquireWakeLock();
       String requested=intent==null?null:intent.getStringExtra("task_id");
       new Thread(()->runQueue(requested),"Chromium-Task-Queue").start();
     }
@@ -112,6 +115,7 @@ public class TaskService extends Service {
           String result=agent.runTask(prefs,store,tools,history,this::notifyProgress,resume,
             messages->queue.checkpoint(id,messages));
           activeAgent=null;activeTaskId=null;
+          if(id.equals(timedOutTaskId)){timedOutTaskId=null;continue;}
 
           if(id.equals(cancelledTaskId)||!store.safe(store.tasks,id+".json").isFile()){
             queue.update(id,"cancelled","Cancelled by user.");cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;
@@ -141,6 +145,7 @@ public class TaskService extends Service {
           }
         } catch(Exception error) {
           activeAgent=null;activeTaskId=null;
+          if(id.equals(timedOutTaskId)){timedOutTaskId=null;continue;}
           if(id.equals(cancelledTaskId)){queue.update(id,"cancelled","Cancelled by user.");cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;}
           int attempts=task.optInt("attempts",0)+1;
           long delay=Math.min(21600000L,900000L*(1L<<Math.min(5,attempts-1)));
@@ -154,11 +159,46 @@ public class TaskService extends Service {
       activeAgent=null;activeTaskId=null;
       running=false;
       stopForeground(true);
+      releaseWakeLock();
       stopSelf();
     }
   }
 
-  @Override public void onDestroy(){if(instance==this)instance=null;super.onDestroy();}
+  private void acquireWakeLock(){
+    try{
+      PowerManager manager=(PowerManager)getSystemService(POWER_SERVICE);
+      if(manager!=null){
+        wakeLock=manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Chromium:ResearchQueue");
+        wakeLock.setReferenceCounted(false);
+        wakeLock.acquire(6L*60L*60L*1000L);
+      }
+    }catch(Exception ignored){}
+  }
+
+  private void releaseWakeLock(){
+    try{if(wakeLock!=null&&wakeLock.isHeld())wakeLock.release();}catch(Exception ignored){}
+    wakeLock=null;
+  }
+
+  /** Android 15+ limits data-sync foreground services to six hours per 24-hour window. */
+  @Override public void onTimeout(int startId,int foregroundServiceType){
+    String id=activeTaskId;
+    if(id!=null){
+      timedOutTaskId=id;
+      Agent agent=activeAgent;
+      if(agent!=null)agent.cancel();
+      try{
+        Store store=new Store(this);
+        TaskQueue queue=new TaskQueue(this,store);
+        queue.deferRetry(id,"Android foreground-service time limit reached; resuming from the last saved checkpoint.",System.currentTimeMillis()+60000L);
+      }catch(Exception ignored){}
+    }
+    releaseWakeLock();
+    stopForeground(STOP_FOREGROUND_REMOVE);
+    stopSelf(startId);
+  }
+
+  @Override public void onDestroy(){releaseWakeLock();if(instance==this)instance=null;super.onDestroy();}
 
   @Override public IBinder onBind(Intent intent) { return null; }
 }
