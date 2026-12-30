@@ -20,6 +20,7 @@ public final class OfflineVoice {
   private final Context context;
   private OfflineTts engine;
   private File voiceDirectory;
+  private volatile boolean cancelled;
 
   public OfflineVoice(Context context){this.context=context.getApplicationContext();}
 
@@ -54,6 +55,7 @@ public final class OfflineVoice {
   public synchronized File synthesize(String text)throws Exception{
     if(text==null||text.trim().isEmpty())throw new Exception("There is no text to speak.");
     if(text.length()>100000)throw new Exception("Speech text exceeds the 100,000-character limit.");
+    cancelled=false;
     ensureReady();
     File output=File.createTempFile("chromium-speech-",".wav",context.getCacheDir());
     int sampleRate=0;long dataBytes=0;
@@ -64,6 +66,7 @@ public final class OfflineVoice {
       for(String chunk:split(text,5000)){
         String[] sentences=chunk.split("(?<=[.!?])\\s+");
         for(String raw:sentences){
+          if(cancelled)throw new Exception("Speech generation stopped.");
           String sentence=raw.trim();if(sentence.isEmpty())continue;
           GeneratedAudio audio=engine.generateWithConfigAndCallback(sentence,generation,samples->1);
           if(audio==null||audio.getSamples()==null)continue;
@@ -76,6 +79,7 @@ public final class OfflineVoice {
           wav.write(buffer.array());dataBytes+=(long)samples.length*2;
         }
       }
+      if(cancelled)throw new Exception("Speech generation stopped.");
       if(sampleRate<=0||dataBytes==0)throw new Exception("Offline voice generated no audio.");
       wav.seek(0);wav.write(wavHeader(sampleRate,dataBytes));
     }catch(Exception e){output.delete();throw e;}
@@ -135,5 +139,6 @@ public final class OfflineVoice {
     b.put(new byte[]{'d','a','t','a'}).putInt((int)data);return b.array();
   }
 
-  public synchronized void release(){if(engine!=null){engine.release();engine=null;}}
+  public void cancel(){cancelled=true;}
+  public synchronized void release(){cancelled=true;if(engine!=null){engine.release();engine=null;}}
 }
