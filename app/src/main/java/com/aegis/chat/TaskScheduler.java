@@ -31,7 +31,9 @@ public final class TaskScheduler {
   }
 
   public void cancel(String id){
-    WorkManager.getInstance(context).cancelUniqueWork(unique(id));
+    WorkManager manager=WorkManager.getInstance(context);
+    manager.cancelUniqueWork(unique(id));
+    manager.pruneWork();
   }
 
   /** IDs with an enqueued, blocked or actively running worker. */
