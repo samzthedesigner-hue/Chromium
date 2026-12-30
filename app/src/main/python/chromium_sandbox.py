@@ -268,6 +268,19 @@ class _Runner:
         self.checked(obj)
         return self.checked(value)
 
+    def assign_target(self, target, value):
+        if isinstance(target, ast.Name):
+            if target.id.startswith("_"): raise ValueError("Private variable names are blocked.")
+            self.env[target.id] = self.checked(value)
+            return
+        if isinstance(target, (ast.Tuple, ast.List)):
+            if not isinstance(value, (tuple, list)) or len(target.elts) != len(value):
+                raise ValueError("Unpacking requires a sequence with the same number of values.")
+            for child, item in zip(target.elts, value):
+                self.assign_target(child, item)
+            return
+        raise ValueError("Only simple variables and sequence unpacking are supported.")
+
     def statements(self, nodes):
         for node in nodes:
             self.statement(node)
@@ -277,12 +290,11 @@ class _Runner:
         if isinstance(node, ast.Expr):
             self.last = self.expression(node.value)
         elif isinstance(node, ast.Assign):
-            if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
-                raise ValueError("Only simple variable assignment is supported.")
-            name = node.targets[0].id
-            if name.startswith("_"): raise ValueError("Private variable names are blocked.")
-            self.env[name] = self.checked(self.expression(node.value))
-            self.last = self.env[name]
+            if len(node.targets) != 1:
+                raise ValueError("Chained assignment is not supported.")
+            value = self.checked(self.expression(node.value))
+            self.assign_target(node.targets[0], value)
+            self.last = value
         elif isinstance(node, ast.AugAssign):
             if not isinstance(node.target, ast.Name): raise ValueError("Only simple variable updates are supported.")
             name = node.target.id
@@ -294,13 +306,12 @@ class _Runner:
         elif isinstance(node, ast.If):
             self.statements(node.body if self.expression(node.test) else node.orelse)
         elif isinstance(node, ast.For):
-            if not isinstance(node.target, ast.Name): raise ValueError("Only simple loop variables are supported.")
             iterable = self.expression(node.iter)
             if not hasattr(iterable, "__iter__") or len(iterable) > 100000:
                 raise ValueError("Loop source must be a bounded iterable.")
             broke = False
             for value in iterable:
-                self.check(); self.env[node.target.id] = value
+                self.check(); self.assign_target(node.target, value)
                 try: self.statements(node.body)
                 except _Continue: continue
                 except _Break: broke = True; break
