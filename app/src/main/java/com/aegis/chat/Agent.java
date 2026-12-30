@@ -132,7 +132,7 @@ public class Agent {
       try(OutputStream o=conn.getOutputStream()){o.write(body.getBytes("UTF-8"));}
       int code=conn.getResponseCode();
       String response=Store.readStream(code<400?conn.getInputStream():conn.getErrorStream(),2000000);
-      if(code==429) throw new Exception("Groq rate limit reached. Chromium will retain and retry queued model-dependent work.");
+      if(code==429) throw new Exception("Groq rate limit reached. Try again later; scheduled tasks are checkpointed and automatically retried.");
       if(code>=400) throw new Exception("Groq HTTP "+code+": "+response);
       return new JSONObject(response);
     } finally { conn.disconnect();conn=null; }
