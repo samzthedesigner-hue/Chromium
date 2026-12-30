@@ -125,6 +125,15 @@ public final class McpClient {
       .put("io.modelcontextprotocol/clientInfo",new JSONObject().put("name","Chromium Android").put("version","3.8.0"));
   }
 
+
+  public static boolean isSafeCredentialHeader(String header){
+    if(header==null||!header.matches("[A-Za-z0-9-]{1,64}"))return false;
+    String value=header.toLowerCase(Locale.US);
+    String[] reserved={"host","connection","content-length","transfer-encoding","content-type","accept","accept-encoding","user-agent","origin","referer","cookie","set-cookie","proxy-authorization","te","trailer","upgrade","mcp-method","mcp-name","mcp-protocol-version","mcp-session-id","mcp-client-session-id"};
+    for(String item:reserved)if(item.equals(value))return false;
+    return !value.startsWith("mcp-param-");
+  }
+
   private static boolean validTool(JSONObject tool){
     String name=tool.optString("name");JSONObject schema=tool.optJSONObject("inputSchema");
     return name!=null&&!name.trim().isEmpty()&&name.length()<=128&&!name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")&&schema!=null&&schema.toString().length()<=20000;
@@ -174,7 +183,7 @@ public final class McpClient {
       if(!session.protocol.isEmpty())connection.setRequestProperty("MCP-Protocol-Version",session.protocol);
       if(!session.id.isEmpty())connection.setRequestProperty("Mcp-Session-Id",session.id);
       if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet()){
-        if(!entry.getKey().matches("[A-Za-z0-9-]{1,64}")||entry.getValue()==null||entry.getValue().contains("\\r")||entry.getValue().contains("\\n"))
+        if(!isSafeCredentialHeader(entry.getKey())||entry.getValue()==null||entry.getValue().contains("\\r")||entry.getValue().contains("\\n"))
           throw new Exception("Invalid MCP authentication header.");
         connection.setRequestProperty(entry.getKey(),entry.getValue());
       }
