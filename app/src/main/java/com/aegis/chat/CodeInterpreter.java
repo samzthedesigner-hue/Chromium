@@ -5,11 +5,19 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
 import org.mozilla.javascript.EvaluatorException;
 import org.mozilla.javascript.Scriptable;
-import org.mozilla.javascript.ScriptableObject;
+import org.mozilla.javascript.ScriptableObject;\nimport com.chaquo.python.Python;\nimport com.chaquo.python.android.AndroidPlatform;\nimport android.content.Context;
 
 /** Restricted JavaScript interpreter: no Java interop, filesystem, network or Android APIs. */
 public final class CodeInterpreter {
   private CodeInterpreter() {}
+  public static String runPython(Context context,String source) throws Exception {
+    if(source==null||source.trim().isEmpty())throw new Exception("Provide Python source.");
+    if(source.length()>100000)throw new Exception("Source exceeds the 100 KB limit.");
+    synchronized(CodeInterpreter.class){
+      if(!Python.isStarted())Python.start(new AndroidPlatform(context.getApplicationContext()));
+    }
+    return Python.getInstance().getModule("chromium_sandbox").callAttr("run",source).toString();
+  }
   public static String runJavaScript(String source) throws Exception {
     if(source==null||source.trim().isEmpty())throw new Exception("Provide JavaScript source.");
     if(source.length()>100000)throw new Exception("Source exceeds the 100 KB limit.");
