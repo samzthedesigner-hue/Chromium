@@ -42,7 +42,7 @@ public final class TaskWorker extends Worker {
     if(triggerId==null||triggerId.trim().isEmpty())return Result.failure();
     boolean locked=false;String taskId=triggerId;TaskQueue queue=null;File taskFile=null;JSONObject task=null;
     try{
-      locked=QUEUE_LOCK.tryAcquire(1,TimeUnit.SECONDS);
+      locked=QUEUE_LOCK.tryAcquire(30,TimeUnit.SECONDS);
       if(!locked)return Result.retry();
       setForegroundAsync(getForegroundInfo()).get(15,TimeUnit.SECONDS);
       Store store=new Store(getApplicationContext());
