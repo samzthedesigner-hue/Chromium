@@ -166,6 +166,15 @@ class _Runner:
                     raise ValueError("Output limit exceeded.")
                 return None
             return self.checked(self.builtins[node.func.id](*args, **kwargs))
+        if isinstance(node, ast.ListComp):
+            return self.checked(self.comprehension_values(node, lambda: self.expression(node.elt)))
+        if isinstance(node, ast.SetComp):
+            return self.checked(set(self.comprehension_values(node, lambda: self.expression(node.elt))))
+        if isinstance(node, ast.DictComp):
+            pairs = self.comprehension_values(node, lambda: (self.expression(node.key), self.expression(node.value)))
+            return self.checked({key:value for key,value in pairs})
+        if isinstance(node, ast.GeneratorExp):
+            return self.checked(self.comprehension_values(node, lambda: self.expression(node.elt)))
         if isinstance(node, ast.JoinedStr):
             parts = []
             for value in node.values:
@@ -181,6 +190,31 @@ class _Runner:
                 else: raise ValueError("Unsupported formatted string.")
             return self.checked("".join(parts))
         raise ValueError("Unsupported expression: " + type(node).__name__)
+
+    def comprehension_values(self, node, emit):
+        saved_env = self.env
+        results = []
+        def walk(index):
+            if index == len(node.generators):
+                results.append(emit())
+                if len(results) > 10000:
+                    raise ValueError("Comprehension exceeds 10,000 results.")
+                return
+            gen = node.generators[index]
+            if gen.is_async:
+                raise ValueError("Async comprehensions are blocked.")
+            iterable = self.expression(gen.iter)
+            if not hasattr(iterable, "__iter__") or len(iterable) > 100000:
+                raise ValueError("Comprehension source must be a bounded iterable.")
+            for item in iterable:
+                self.assign_target(gen.target, item)
+                if all(self.expression(condition) for condition in gen.ifs):
+                    walk(index + 1)
+        try:
+            walk(0)
+            return results
+        finally:
+            self.env = saved_env
 
     def call_function(self, name, values):
         params, defaults, body = self.functions[name]
