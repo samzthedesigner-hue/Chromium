@@ -87,41 +87,84 @@ public class MainActivity extends Activity {
    }).show();
  }
  private void showAdapterOptions(JSONObject adapter){
-  if(adapter==null)return;String id=adapter.optString("id");String bound=adapter.optString("credentialKey","");
+  if(adapter==null)return;
+  String id=adapter.optString("id"),bound=adapter.optString("credentialKey","");
   boolean enabled=adapter.optBoolean("enabled",true),mcp="mcp".equals(adapter.optString("kind"));
   StringBuilder details=new StringBuilder(enabled?"Enabled":"Disabled");
-  details.append(bound.isEmpty()?"\\nNo Vault credential bound":"\\nVault credential: "+bound);
+  details.append(bound.isEmpty()?"\\nNo legacy Vault credential bound":"\\nLegacy Vault credential: "+bound);
+  details.append("\\nConnection: ").append(adapter.optString("connectionState","installed"));
+  if(mcp){
+    JSONArray headers=adapter.optJSONArray("remoteHeaders");
+    if(headers!=null&&headers.length()>0){details.append("\\nAuthentication headers:");for(int i=0;i<headers.length();i++){JSONObject h=headers.optJSONObject(i);if(h!=null)details.append("\\n• ").append(h.optString("name",""));}}
+    JSONObject bindings=adapter.optJSONObject("credentialBindings");
+    if(bindings!=null){java.util.Iterator<String> it=bindings.keys();while(it.hasNext()){String header=it.next();details.append("\\nBound ").append(header).append(": ").append(bindings.optString(header));}}
+  }
   JSONArray actions=mcp?adapter.optJSONArray("tools"):adapter.optJSONArray("actions");
   if(actions!=null){details.append("\\n\\nAvailable ").append(mcp?"MCP tools":"actions").append(":");for(int i=0;i<actions.length();i++){JSONObject action=actions.optJSONObject(i);if(action!=null)details.append("\\n• ").append(action.optString("name")).append(" — ").append(action.optString("description",""));}}
   if(adapter.has("discoveryError"))details.append("\\n\\nDiscovery: ").append(adapter.optString("discoveryError"));
   java.util.ArrayList<String> choices=new java.util.ArrayList<>();
-  choices.add("Bind / change Vault credential");choices.add(enabled?"Disable plugin":"Enable plugin");
-  if(mcp)choices.add("Refresh MCP tools");
+  choices.add("Bind / change Vault credential");
+  choices.add(enabled?"Disable plugin":"Enable plugin");
+  choices.add("Update plugin");
+  if(mcp){choices.add("Manage tool permissions");choices.add("Refresh MCP tools");}
   choices.add("Remove plugin");
   new AlertDialog.Builder(this).setTitle(adapter.optString("name",id)).setMessage(details.toString()).setItems(choices.toArray(new String[0]),(d,w)->{
-   if(w==0)bindAdapterCredential(id);
-   else if(w==1){try{new PluginManager(this,store).setEnabled(id,!enabled);status.setText(enabled?"Plugin disabled.":"Plugin enabled. New chats will have its tools.");}catch(Exception e){status.setText(e.getMessage());}}
-   else if(mcp&&w==2){new Thread(()->{try{JSONObject updated=new PluginManager(this,store).refreshMcpTools(id);runOnUiThread(()->{status.setText("Discovered "+updated.optJSONArray("tools").length()+" MCP tools.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("MCP tool discovery failed: "+e.getMessage()));}},"Chromium-MCP-Discovery").start();}
-   else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
+    if(w==0)bindAdapterCredential(id);
+    else if(w==1){try{new PluginManager(this,store).setEnabled(id,!enabled);status.setText(enabled?"Plugin disabled.":"Plugin enabled. New chats will have its tools.");}catch(Exception e){status.setText(e.getMessage());}}
+    else if(w==2){status.setText("Updating plugin…");new Thread(()->{try{JSONObject updated=new PluginManager(this,store).update(id);runOnUiThread(()->{status.setText("Plugin updated.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("Plugin update failed: "+e.getMessage()));}},"Chromium-Plugin-Update").start();}
+    else if(mcp&&w==3)manageMcpToolPermissions(id);
+    else if(mcp&&w==4){new Thread(()->{try{JSONObject updated=new PluginManager(this,store).refreshMcpTools(id);runOnUiThread(()->{status.setText("Discovered "+updated.optJSONArray("tools").length()+" MCP tools.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("MCP tool discovery failed: "+e.getMessage()));}},"Chromium-MCP-Discovery").start();}
+    else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
   }).setNegativeButton("Close",null).show();
+ }
+ private void manageMcpToolPermissions(String id){
+  try{
+    JSONObject manifest=new JSONObject(Store.read(store.safe(store.plugins,id+".json")));
+    JSONArray tools=manifest.optJSONArray("tools");if(tools==null||tools.length()==0){status.setText("Discover MCP tools before changing permissions.");return;}
+    String[] rows=new String[tools.length()];
+    for(int i=0;i<tools.length();i++){JSONObject tool=tools.getJSONObject(i);rows[i]=tool.optString("name")+" — "+tool.optString("description","");}
+    new AlertDialog.Builder(this).setTitle("MCP tool permissions").setItems(rows,(d,index)->{
+      JSONObject tool=tools.optJSONObject(index);if(tool==null)return;
+      String toolName=tool.optString("name");
+      new AlertDialog.Builder(this).setTitle(toolName).setItems(new String[]{"Confirm every use","Allow automatically","Read-only background access","Deny"},(x,choice)->{
+        String permission=choice==0?"confirm":choice==1?"allow":choice==2?"read":"deny";
+        try{new PluginManager(this,store).setToolPermission(id,toolName,permission);status.setText("Permission updated for "+toolName+".");}
+        catch(Exception e){status.setText("Permission change rejected: "+e.getMessage());}
+      }).setNegativeButton("Cancel",null).show();
+    }).setNegativeButton("Close",null).show();
+  }catch(Exception e){status.setText("Could not load MCP permissions: "+e.getMessage());}
  }
  private void bindAdapterCredential(String id){
   String[] names=new VaultStore(this).names();
   if(names.length==0){status.setText("Save a credential in Vault before binding it to a plugin.");vault();return;}
+  try{
+    JSONObject manifest=new JSONObject(Store.read(store.safe(store.plugins,id+".json")));
+    if("mcp".equals(manifest.optString("kind"))){
+      JSONArray remoteHeaders=manifest.optJSONArray("remoteHeaders");
+      java.util.ArrayList<String> headerNames=new java.util.ArrayList<>();
+      if(remoteHeaders!=null)for(int i=0;i<remoteHeaders.length();i++){JSONObject h=remoteHeaders.optJSONObject(i);if(h!=null){String header=h.optString("name","").trim();if(header.matches("[A-Za-z0-9-]{1,64}")&&!headerNames.contains(header))headerNames.add(header);}}
+      if(headerNames.isEmpty())headerNames.add("Authorization");
+      String[] headers=headerNames.toArray(new String[0]);
+      new AlertDialog.Builder(this).setTitle("Choose authentication header").setItems(headers,(d,headerIndex)->
+        new AlertDialog.Builder(this).setTitle("Choose Vault credential for "+headers[headerIndex]).setItems(names,(x,credentialIndex)->
+          new AlertDialog.Builder(this).setMessage("Bind the encrypted Vault entry \\""+names[credentialIndex]+"\\" to "+headers[headerIndex]+"?")
+            .setPositiveButton("Bind",(a,z)->{
+              PluginManager manager=new PluginManager(this,store);
+              try{manager.bindMcpCredential(id,headers[headerIndex],names[credentialIndex]);status.setText("MCP credential bound. Discovering tools…");}
+              catch(Exception e){status.setText("Could not bind MCP credential: "+e.getMessage());return;}
+              new Thread(()->{try{JSONObject refreshed=manager.refreshMcpTools(id);runOnUiThread(()->status.setText("Connected · discovered "+refreshed.optJSONArray("tools").length()+" MCP tools."));}
+                catch(Exception e){runOnUiThread(()->status.setText("Credential saved; connection failed: "+e.getMessage()));}},"Chromium-MCP-Discovery").start();
+            }).setNegativeButton("Cancel",null).show()
+        ).setNegativeButton("Cancel",null).show()
+      ).setNegativeButton("Cancel",null).show();
+      return;
+    }
+  }catch(Exception e){status.setText("Could not inspect plugin credentials: "+e.getMessage());return;}
   new AlertDialog.Builder(this).setTitle("Choose Vault credential").setItems(names,(d,i)->
     new AlertDialog.Builder(this).setMessage("Bind \\""+names[i]+"\\" to this plugin? The secret stays encrypted in Vault and is sent only to its configured HTTPS endpoint when an authenticated action runs.")
-      .setPositiveButton("Bind",(x,y)->{
-        PluginManager manager=new PluginManager(this,store);
-        try{manager.bindCredential(id,names[i]);status.setText("Vault credential bound to plugin.");}
-        catch(Exception e){status.setText("Could not bind credential: "+e.getMessage());return;}
-        File manifest;
-        try{manifest=store.safe(store.plugins,id+".json");JSONObject saved=new JSONObject(Store.read(manifest));
-          if("mcp".equals(saved.optString("kind"))){status.setText("Discovering authenticated MCP tools…");new Thread(()->{
-            try{JSONObject refreshed=manager.refreshMcpTools(id);runOnUiThread(()->status.setText("Vault credential bound · discovered "+refreshed.optJSONArray("tools").length()+" MCP tools."));}
-            catch(Exception e){runOnUiThread(()->status.setText("Credential saved; MCP discovery failed: "+e.getMessage()));}
-          },"Chromium-MCP-Discovery").start();}
-        }catch(Exception e){status.setText("Credential saved; adapter refresh failed: "+e.getMessage());}
-      }).setNegativeButton("Cancel",null).show()
+      .setPositiveButton("Bind",(x,y)->{try{new PluginManager(this,store).bindCredential(id,names[i]);status.setText("Vault credential bound to plugin.");}
+        catch(Exception e){status.setText("Could not bind credential: "+e.getMessage());}})
+      .setNegativeButton("Cancel",null).show()
   ).setNegativeButton("Cancel",null).show();
  }
  private void vault(){LinearLayout b=new LinearLayout(this);b.setOrientation(1);EditText n=field(b,"Credential name (e.g. github)","");EditText v=field(b,"Secret / API token","");v.setInputType(129);new AlertDialog.Builder(this).setTitle("Secure Vault").setView(b).setPositiveButton("Save",(d,w)->{try{new VaultStore(this).put(n.getText().toString().trim(),v.getText().toString());status.setText("Credential encrypted and saved.");}catch(Exception e){status.setText("Vault error: "+e.getMessage());}}).setNeutralButton("List saved names",(d,w)->new AlertDialog.Builder(this).setTitle("Vault entries").setItems(new VaultStore(this).names(),(x,y)->new AlertDialog.Builder(this).setMessage("Delete credential "+new VaultStore(this).names()[y]+"?").setPositiveButton("Delete",(z,k)->new VaultStore(this).delete(new VaultStore(this).names()[y])).setNegativeButton("Cancel",null).show()).show()).setNegativeButton("Cancel",null).show();}
