@@ -120,8 +120,10 @@ public class TaskService extends Service {
         } catch(Exception error) {
           activeAgent=null;activeTaskId=null;
           if(id.equals(cancelledTaskId)){cancelledTaskId=null;notifyProgress("Cancelled: "+task.optString("title"));continue;}
-          queue.defer(id,error.getMessage(),System.currentTimeMillis()+900000L);
-          notifyResult("Task paused; retry scheduled: "+error.getMessage());
+          int attempts=task.optInt("attempts",0)+1;
+          long delay=Math.min(21600000L,900000L*(1L<<Math.min(5,attempts-1)));
+          queue.deferRetry(id,error.getMessage(),System.currentTimeMillis()+delay);
+          notifyResult("Task paused; retry "+attempts+" scheduled in "+(delay/60000L)+" minutes: "+error.getMessage());
         }
       }
     } catch(Exception error) {
