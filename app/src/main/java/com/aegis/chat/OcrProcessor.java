@@ -22,10 +22,10 @@ public final class OcrProcessor{
      try{page.render(b,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);Text t=Tasks.await(recognizer.process(InputImage.fromBitmap(b,0)));text=t.getText();}
      finally{page.close();b.recycle();}
     }
-    out.append("\\n--- Page ").append(i+1).append(" ---\\n").append(text);
+    out.append("\n--- Page ").append(i+1).append(" ---\n").append(text);
     if(out.length()>100000)break;
    }
-   if(renderer.getPageCount()>pages)out.append("\\n[PDF truncated after 30 pages]");
+   if(renderer.getPageCount()>pages)out.append("\n[PDF truncated after 30 pages]");
   }finally{recognizer.close();renderer.close();fd.close();}
   return out.toString();
  }
