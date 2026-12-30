@@ -68,7 +68,7 @@ public final class OfflineVoice {
         for(String raw:sentences){
           if(cancelled)throw new Exception("Speech generation stopped.");
           String sentence=raw.trim();if(sentence.isEmpty())continue;
-          GeneratedAudio audio=engine.generateWithConfigAndCallback(sentence,generation,samples->1);
+          GeneratedAudio audio=engine.generateWithConfigAndCallback(sentence,generation,samples->cancelled?0:1);
           if(audio==null||audio.getSamples()==null)continue;
           if(sampleRate==0)sampleRate=audio.getSampleRate();
           if(sampleRate!=audio.getSampleRate())throw new Exception("Offline voice returned inconsistent sample rates.");
