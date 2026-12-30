@@ -27,6 +27,7 @@ public class LibraryStore{
  public synchronized boolean rename(String oldName,String newName)throws Exception{
   File source=store.safe(store.library,oldName),target=store.safe(store.library,newName);
   if(!source.exists()||target.exists())return false;
+  if(!oldName.endsWith(".attribution.txt")&&store.safe(store.library,oldName+".attribution.txt").exists()&&store.safe(store.library,newName+".attribution.txt").exists())return false;
   if(!source.renameTo(target))return false;
   for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){
     File from=store.safe(store.indexes,oldName+suffix),to=store.safe(store.indexes,newName+suffix);
