@@ -1,0 +1,82 @@
+package com.aegis.chat;
+
+import android.content.Context;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font;
+import com.tom_roush.pdfbox.multipdf.PDFMergerUtility;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
+import java.io.File;
+import java.util.Locale;
+
+/** Vector-preserving PDF page operations performed locally on Android. */
+public final class PdfEditor {
+  private static boolean initialized;
+  private PdfEditor(){}
+
+  private static synchronized void init(Context context){
+    if(!initialized){PDFBoxResourceLoader.init(context.getApplicationContext());initialized=true;}
+  }
+
+  public static String info(Context context,File source)throws Exception{
+    init(context);
+    try(PDDocument doc=PDDocument.load(source)){
+      StringBuilder out=new StringBuilder("Pages: ").append(doc.getNumberOfPages()).append('\n');
+      for(int i=0;i<doc.getNumberOfPages();i++){
+        PDPage page=doc.getPage(i);PDRectangle box=page.getMediaBox();
+        out.append(i).append(": ").append(String.format(Locale.US,"%.1f × %.1f pt",box.getWidth(),box.getHeight()))
+          .append(", rotation ").append(page.getRotation()).append("°\n");
+      }
+      return out.toString();
+    }
+  }
+
+  public static File rotate(Context context,File source,int pageIndex,int degrees)throws Exception{
+    init(context);
+    int turn=((degrees%360)+360)%360;
+    if(turn!=90&&turn!=180&&turn!=270)throw new Exception("Rotation must be 90, 180 or 270 degrees.");
+    File output=File.createTempFile("chromium-pdf-rotated-",".pdf",context.getCacheDir());
+    try(PDDocument doc=PDDocument.load(source)){
+      if(pageIndex<0){for(int i=0;i<doc.getNumberOfPages();i++)rotatePage(doc.getPage(i),turn);}
+      else{if(pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF.");rotatePage(doc.getPage(pageIndex),turn);}
+      doc.save(output);return output;
+    }catch(Exception e){output.delete();throw e;}
+  }
+
+  private static void rotatePage(PDPage page,int degrees){page.setRotation((page.getRotation()+degrees)%360);}
+
+  public static File merge(Context context,File first,File second)throws Exception{
+    init(context);
+    File output=File.createTempFile("chromium-pdf-merged-",".pdf",context.getCacheDir());
+    try{
+      PDFMergerUtility merger=new PDFMergerUtility();
+      merger.addSource(first);merger.addSource(second);merger.setDestinationFileName(output.getAbsolutePath());
+      merger.mergeDocuments(MemoryUsageSetting.setupTempFileOnly());
+      if(!output.isFile()||output.length()<100)throw new Exception("PDF merge produced an empty document.");
+      return output;
+    }catch(Exception e){output.delete();throw e;}
+  }
+
+  public static File addText(Context context,File source,int pageIndex,String text,float x,float y,float size)throws Exception{
+    init(context);
+    if(text==null||text.trim().isEmpty()||text.length()>2000)throw new Exception("Overlay text must contain 1–2,000 characters.");
+    if(size<6||size>72||x<0||y<0)throw new Exception("Font size must be 6–72 pt and coordinates must be non-negative.");
+    File output=File.createTempFile("chromium-pdf-annotated-",".pdf",context.getCacheDir());
+    try(PDDocument doc=PDDocument.load(source)){
+      if(pageIndex<0||pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF.");
+      PDPage page=doc.getPage(pageIndex);PDRectangle box=page.getMediaBox();
+      if(x>box.getWidth()||y>box.getHeight())throw new Exception("Text position is outside the page.");
+      try(PDPageContentStream stream=new PDPageContentStream(doc,page,PDPageContentStream.AppendMode.APPEND,true,true)){
+        stream.beginText();stream.setFont(PDType1Font.HELVETICA,size);
+        stream.newLineAtOffset(x,box.getHeight()-y);
+        String[] lines=text.split("\\n",-1);
+        for(int i=0;i<lines.length;i++){stream.showText(lines[i]);if(i+1<lines.length)stream.newLineAtOffset(0,-size*1.35f);}
+        stream.endText();
+      }
+      doc.save(output);return output;
+    }catch(Exception e){output.delete();throw e;}
+  }
+}
