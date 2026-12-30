@@ -113,6 +113,7 @@ public final class McpClient {
       }
       JSONObject result=request(manifest,callHeaders,session,"tools/call",params,true);
       if("input_required".equals(result.optString("resultType")))throw new Exception("This MCP tool requires an interactive multi-round-trip input exchange that Chromium does not yet support. Ask the user to provide the missing values through the tool's normal arguments or use another tool.");
+      if("task".equals(result.optString("resultType"))||result.has("taskId")||result.optJSONObject("task")!=null)throw new Exception("This MCP server started an asynchronous remote task. Chromium currently manages its own background tasks but does not yet poll remote MCP task IDs; do not report this remote operation as completed.");
       if(result.optBoolean("isError",false))throw new Exception(renderContent(result.optJSONArray("content")));
       JSONObject structured=result.optJSONObject("structuredContent");
       if(structured!=null)return structured.toString(2);
