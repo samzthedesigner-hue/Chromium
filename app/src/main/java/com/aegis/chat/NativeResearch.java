@@ -1,7 +1,69 @@
 package com.aegis.chat;
-import java.net.*;import java.io.*;import java.util.regex.*;import org.json.*;
-/** Lightweight app-side web research fallback using public HTML search. */
+
+import java.net.*;
+import java.io.*;
+import java.util.regex.*;
+import org.json.*;
+
+/** Lightweight app-side HTTPS web search fallback and structured result source. */
 public final class NativeResearch{
- public static String search(String query)throws Exception{String u="https://html.duckduckgo.com/html/?q="+URLEncoder.encode(query,"UTF-8");URL url=new URL(u);HttpURLConnection c=(HttpURLConnection)url.openConnection();try{c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Mozilla/5.0 Chromium Android");String html=Store.readStream(c.getInputStream(),500000);Matcher m=Pattern.compile("(?is)<a[^>]+class=\"result__a\"[^>]+href=\"([^\"]+)\"[^>]*>(.*?)</a>").matcher(html);StringBuilder out=new StringBuilder();int n=0;while(m.find()&&n++<8){String link=m.group(1),title=clean(m.group(2));out.append(n).append(". ").append(title).append("\n").append(link).append("\n");}return out.length()==0?"No search results parsed. Try another query or open a source URL.":out.toString();}finally{c.disconnect();}}
- private static String clean(String x){return x.replaceAll("<[^>]+>","").replace("&amp;","&").replaceAll("\\s+"," ").trim();}
+ private NativeResearch(){}
+
+ public static JSONArray searchResults(String query)throws Exception{
+  if(query==null||query.trim().isEmpty())throw new Exception("Enter a search query.");
+  String u="https://html.duckduckgo.com/html/?q="+URLEncoder.encode(query.trim(),"UTF-8");
+  HttpURLConnection c=(HttpURLConnection)new URL(u).openConnection();
+  try{
+   c.setConnectTimeout(12000);c.setReadTimeout(20000);
+   c.setRequestProperty("User-Agent","Mozilla/5.0 Chromium Android");
+   String html=Store.readStream(c.getInputStream(),700000);
+   Matcher m=Pattern.compile("(?is)<a[^>]+class=\"result__a\"[^>]+href=\"([^\"]+)\"[^>]*>(.*?)</a>").matcher(html);
+   JSONArray results=new JSONArray();java.util.HashSet<String> seen=new java.util.HashSet<>();
+   while(m.find()&&results.length()<10){
+    String title=clean(m.group(2)),link=resolve(m.group(1));
+    if(title.isEmpty()||link.isEmpty()||!seen.add(link))continue;
+    results.put(new JSONObject().put("title",title).put("url",link));
+   }
+   return results;
+  }finally{c.disconnect();}
+ }
+
+ public static String search(String query)throws Exception{
+  JSONArray results=searchResults(query);StringBuilder out=new StringBuilder();
+  for(int i=0;i<results.length();i++){
+   JSONObject item=results.getJSONObject(i);
+   out.append(i+1).append(". ").append(item.optString("title")).append("\n")
+     .append(item.optString("url")).append("\n");
+  }
+  return out.length()==0?"No search results parsed. Try another query or open a source URL.":out.toString();
+ }
+
+ private static String resolve(String href){
+  try{
+   String link=decode(href.trim());
+   URL parsed;
+   if(link.startsWith("//"))parsed=new URL("https:"+link);
+   else if(link.startsWith("/"))parsed=new URL("https://html.duckduckgo.com"+link);
+   else parsed=new URL(link);
+   String host=parsed.getHost().toLowerCase(java.util.Locale.US);
+   if(host.endsWith("duckduckgo.com")&&parsed.getQuery()!=null){
+    for(String part:parsed.getQuery().split("&"))if(part.startsWith("uddg=")){
+     link=URLDecoder.decode(part.substring(5),"UTF-8");break;
+    }
+   }else link=parsed.toString();
+   URL resolved=new URL(link);
+   return ("https".equalsIgnoreCase(resolved.getProtocol())||"http".equalsIgnoreCase(resolved.getProtocol()))?resolved.toString():"";
+  }catch(Exception ignored){return "";}
+ }
+
+ private static String clean(String x){
+  return decode(x.replaceAll("(?is)<[^>]+>",""))
+    .replaceAll("\\s+"," ").trim();
+ }
+
+ private static String decode(String x){
+  return x.replace("&amp;","&").replace("&quot;","\"")
+    .replace("&#39;","'").replace("&apos;","'")
+    .replace("&lt;","<").replace("&gt;",">");
+ }
 }
