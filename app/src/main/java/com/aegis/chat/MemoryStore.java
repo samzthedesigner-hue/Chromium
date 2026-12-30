@@ -21,6 +21,7 @@ public class MemoryStore {
     if(fact==null||fact.trim().isEmpty())return;
     String value=fact.trim();
     if(value.length()>1000)throw new Exception("Memory facts are limited to 1,000 characters.");
+    if(value.matches("(?is).*-----BEGIN [A-Z ]*PRIVATE KEY-----.*")||value.matches("(?is).*(?:api[_ -]?key|password|secret|access[_ -]?token)\\s*[:=]\\s*[^\\s,;]+.*")||value.matches("(?is).*(?:gsk_|sk-)[A-Za-z0-9_-]{20,}.*"))throw new Exception("Secrets, passwords and API keys cannot be stored in persistent memory.");
     File file=data();JSONArray old=file.exists()?new JSONObject(Store.read(file)).optJSONArray("facts"):null;
     JSONArray facts=old==null?new JSONArray():old;String key=normalize(value);
     for(int i=0;i<facts.length();i++){
