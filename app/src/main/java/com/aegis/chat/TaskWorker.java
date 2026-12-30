@@ -51,7 +51,7 @@ public final class TaskWorker extends Worker {
       if(!taskFile.isFile())return Result.success();
       JSONObject task=new JSONObject(Store.read(taskFile));
       String state=task.optString("state");
-      if("completed".equals(state)||"cancelled".equals(state))return Result.success();
+      if("completed".equals(state)||"cancelled".equals(state)||"paused".equals(state))return Result.success();
       long runAt=task.optLong("runAt",System.currentTimeMillis());
       if(runAt>System.currentTimeMillis()){
         new TaskScheduler(getApplicationContext()).scheduleContinuation(id,runAt);
