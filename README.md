@@ -3,7 +3,7 @@
 Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds separate arm64-v8a and x86_64 debug/release APKs, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum per APK, and publishes tagged builds as GitHub Releases. Full builds are started manually or by a release tag; ordinary source commits do not trigger partial builds. Use the arm64-v8a release APK on most Android phones.
+Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds a universal arm64-v8a + x86_64 debug/release APK, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum APK size, and publishes tagged builds as GitHub Releases. Every main-branch commit runs the complete build and test pipeline; manual dispatch and release tags are also supported.
 
 ## Architecture
 - **Groq**: configurable reasoning model, default `openai/gpt-oss-20b`. Groq supplies reasoning while Chromium native tools handle search, code execution and device operations. No Compound models.
@@ -32,7 +32,7 @@ The app requests access to files through Android's Storage Access Framework. API
 
 ## Build and release
 
-GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. The complete APK variants are assembled first, followed by Python sandbox tests, Android unit tests, Android lint and Android 15 and Android 16 emulator launch smoke tests. The workflow enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
+GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. The universal APK is assembled first, followed by Python sandbox tests, Android unit tests, Android lint and Android 15 and Android 16 emulator launch smoke tests. The workflow enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
 
 ## Plugin credential safety
 
