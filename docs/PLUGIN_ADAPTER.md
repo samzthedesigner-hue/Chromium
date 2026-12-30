@@ -30,7 +30,7 @@ Example manifest:
 
 ## Remote MCP servers
 
-The Search catalogue also queries the official MCP Registry and lists active servers that publish a public HTTPS `streamable-http` remote. Selecting a result installs its endpoint metadata and discovers its tools with the MCP protocol. Chromium supports the current stateless `2026-07-28` protocol and falls back to the `2025-11-25` initialize/session protocol when needed. Servers distributed only as local npm, Python, Docker or stdio packages are not launched on Android; they are not silently downloaded or executed.
+The Search catalogue also queries the official MCP Registry and lists active servers that publish a public HTTPS `streamable-http` remote. Selecting a result installs its endpoint metadata and discovers its tools with the MCP protocol. Chromium supports the current stateless `2026-07-28` protocol and falls back to the `2025-11-25`, `2025-06-18` or `2025-03-26` initialize/session protocols when needed. Servers distributed only as local npm, Python, Docker or stdio packages are not launched on Android; they are not silently downloaded or executed.
 
 MCP tool schemas are cached locally and exposed to Groq as native function tools. Use Installed adapters to refresh the catalogue, update a server, bind one or more Vault credentials to the server's declared HTTP headers, enable/disable it, and remove it. The Vault stores only encrypted credentials; manifests store credential names, never secret values.
 
