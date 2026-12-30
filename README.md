@@ -44,3 +44,4 @@ Adapter manifests cannot choose a Vault credential. The user explicitly binds a 
 - Persistent memory facts are deduplicated on save and retrieved by local lexical relevance plus recency; the memory manager can consolidate exact duplicates. No cloud embedding/vector service is required.
 
 - PDF operations use PDFBox-Android locally: inspect page metadata, rotate pages, merge PDFs, and overlay text without rasterizing the existing page content. Each edit saves a new Library copy; the source PDF remains intact. The PDFBox-Android dependency is Apache-2.0.
+- XLSX workbooks support confirmed edits to existing cells (text, numeric or blank) by changing only the worksheet XML and preserving the rest of the OOXML package, including embedded images and drawings. The original workbook is retained and the edited copy is added to the Library.
