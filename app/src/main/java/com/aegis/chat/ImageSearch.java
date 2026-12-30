@@ -62,7 +62,7 @@ public final class ImageSearch {
       library.importFile(name,new ByteArrayInputStream(bytes.toByteArray()),type);
       String source=sourcePage==null?"":sourcePage.trim();
       if(!source.isEmpty()&&(!source.startsWith("https://commons.wikimedia.org/")))throw new Exception("Attribution source must be a Wikimedia Commons page.");
-      String attribution="Title: "+title+"\\nSource: "+source+"\\nLicense: "+license+"\\nArtist: "+artist+"\\nImported: "+System.currentTimeMillis()+"\\n";
+      String attribution="Title: "+title+"\nSource: "+source+"\nLicense: "+license+"\nArtist: "+artist+"\nImported: "+System.currentTimeMillis()+"\n";
       library.importFile(name+".attribution.txt",new ByteArrayInputStream(attribution.getBytes("UTF-8")),"text/plain");
       return "Saved "+name+" and its attribution record to Chromium Library.";
     }finally{c.disconnect();}
