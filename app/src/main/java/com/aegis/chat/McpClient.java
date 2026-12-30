@@ -361,9 +361,9 @@ public final class McpClient {
     String name=tool.optString("name");JSONObject schema=tool.optJSONObject("inputSchema");
     if(name==null||name.trim().isEmpty()||name.length()>128||name.matches("(?s).*[\\\\x00-\\\\x1F\\\\x7F].*")||schema==null||!"object".equals(schema.optString("type","object"))||schema.toString().length()>20000)return false;
     JSONObject properties=schema.optJSONObject("properties");
-    if(properties==null||properties.length()>50)return false;
+    if(properties!=null&&properties.length()>50)return false;
     JSONArray required=schema.optJSONArray("required");
-    if(required!=null)for(int i=0;i<required.length();i++)if(!properties.has(required.optString(i)))return false;
+    if(required!=null)for(int i=0;i<required.length();i++)if(properties==null||!properties.has(required.optString(i)))return false;
     return validateHeaderAnnotations(schema,new java.util.HashSet<String>(),0);
   }
 
