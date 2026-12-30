@@ -26,5 +26,8 @@ class PythonSandboxTests(unittest.TestCase):
     def test_large_repeat_is_blocked(self):
         self.assertIn("100,000-item limit", sandbox.run("x = 'a' * 100000000"))
 
+    def test_infinite_loop_is_stopped(self):
+        self.assertIn("time limit", sandbox.run("while True:\n    pass"))
+
 if __name__ == "__main__":
     unittest.main()
