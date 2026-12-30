@@ -178,6 +178,75 @@ public final class McpClient {
   }
 
 
+
+  /** Reduces remote JSON Schema to the portable subset accepted by Groq function tools. */
+  public static JSONObject modelSchema(JSONObject input)throws Exception{
+    JSONObject normalized=normalizeSchema(input,0,true);
+    if(!"object".equals(normalized.optString("type")))return new JSONObject().put("type","object").put("properties",new JSONObject()).put("additionalProperties",false);
+    return normalized;
+  }
+
+  private static JSONObject normalizeSchema(JSONObject source,int depth,boolean root)throws Exception{
+    if(depth>6)return new JSONObject().put("type","string").put("description","Nested schema omitted at the supported depth limit.");
+    JSONObject input=source==null?new JSONObject():source;
+    String type="";
+    Object typeValue=input.opt("type");
+    if(typeValue instanceof String)type=(String)typeValue;
+    else if(typeValue instanceof JSONArray){JSONArray types=(JSONArray)typeValue;for(int i=0;i<types.length();i++){String candidate=types.optString(i);if(!"null".equals(candidate)&&isSchemaType(candidate)){type=candidate;break;}}}
+    if(!isSchemaType(type)){
+      if(input.optJSONObject("properties")!=null)type="object";
+      else if(input.optJSONObject("items")!=null)type="array";
+      else if(input.optJSONArray("enum")!=null&&input.optJSONArray("enum").length()>0){
+        Object first=input.optJSONArray("enum").opt(0);
+        type=first instanceof Number?"number":first instanceof Boolean?"boolean":"string";
+      }else{
+        JSONArray alternatives=input.optJSONArray("oneOf");if(alternatives==null)alternatives=input.optJSONArray("anyOf");
+        if(alternatives!=null&&alternatives.length()>0){JSONObject first=alternatives.optJSONObject(0);type=first==null?"string":first.optString("type","string");}
+        else type=root?"object":"string";
+      }
+    }
+    if(root)type="object";
+    JSONObject out=new JSONObject().put("type",type);
+    String description=input.optString("description","");if(!description.isEmpty())out.put("description",description.substring(0,Math.min(500,description.length())));
+    JSONArray enumeration=input.optJSONArray("enum");
+    if(enumeration!=null&&enumeration.length()>0&&enumeration.length()<=100){
+      JSONArray safe=new JSONArray();for(int i=0;i<enumeration.length();i++){Object value=enumeration.opt(i);if(value==JSONObject.NULL||value instanceof String||value instanceof Number||value instanceof Boolean)safe.put(value);}
+      if(safe.length()>0)out.put("enum",safe);
+    }
+    Object defaultValue=input.opt("default");
+    if(defaultValue instanceof String||defaultValue instanceof Number||defaultValue instanceof Boolean)out.put("default",defaultValue);
+    if("object".equals(type)){
+      JSONObject properties=input.optJSONObject("properties"),safeProperties=new JSONObject();
+      if(properties!=null){java.util.Iterator<String> keys=properties.keys();int count=0;while(keys.hasNext()&&count<50){
+        String key=keys.next();JSONObject property=properties.optJSONObject(key);
+        if(key.isEmpty()||key.length()>128||property==null)continue;
+        safeProperties.put(key,normalizeSchema(property,depth+1,false));count++;
+      }}
+      out.put("properties",safeProperties).put("additionalProperties",false);
+      JSONArray required=input.optJSONArray("required");
+      if(required!=null){JSONArray safeRequired=new JSONArray();for(int i=0;i<required.length();i++){String key=required.optString(i);if(safeProperties.has(key)&&!contains(safeRequired,key))safeRequired.put(key);}if(safeRequired.length()>0)out.put("required",safeRequired);}
+    }else if("array".equals(type)){
+      JSONObject items=input.optJSONObject("items");out.put("items",normalizeSchema(items,depth+1,false));
+      copyNumber(input,out,"minItems");copyNumber(input,out,"maxItems");
+      if(input.optBoolean("uniqueItems",false))out.put("uniqueItems",true);
+    }else if("string".equals(type)){
+      String format=input.optString("format","");if("date".equals(format)||"date-time".equals(format)||"time".equals(format)||"email".equals(format)||"uri".equals(format)||"uuid".equals(format)||"hostname".equals(format)||"ipv4".equals(format)||"ipv6".equals(format))out.put("format",format);
+      copyNumber(input,out,"minLength");copyNumber(input,out,"maxLength");
+      String pattern=input.optString("pattern","");if(!pattern.isEmpty()&&pattern.length()<=256)out.put("pattern",pattern);
+    }else if("number".equals(type)||"integer".equals(type)){
+      copyNumber(input,out,"minimum");copyNumber(input,out,"maximum");copyNumber(input,out,"exclusiveMinimum");copyNumber(input,out,"exclusiveMaximum");copyNumber(input,out,"multipleOf");
+    }
+    return out;
+  }
+
+  private static boolean isSchemaType(String type){
+    return "object".equals(type)||"array".equals(type)||"string".equals(type)||"number".equals(type)||"integer".equals(type)||"boolean".equals(type);
+  }
+
+  private static void copyNumber(JSONObject source,JSONObject target,String key)throws Exception{
+    Object value=source.opt(key);if(value instanceof Number){double number=((Number)value).doubleValue();if(Double.isFinite(number))target.put(key,value);}
+  }
+
   public static boolean isSafeCredentialHeader(String header){
     if(header==null||!header.matches("[A-Za-z0-9-]{1,64}"))return false;
     String value=header.toLowerCase(Locale.US);
