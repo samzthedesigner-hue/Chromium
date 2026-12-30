@@ -84,12 +84,24 @@ public class PluginManager {
         throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
       String header=action.optString("authHeader","Authorization");
       String prefix=action.optString("authPrefix","Bearer");
-      if(!header.matches("[A-Za-z0-9-]{1,64}")||prefix.length()>32||prefix.contains("\r")||prefix.contains("\n"))throw new Exception("Invalid adapter authentication header configuration.");
+      if(!header.matches("[A-Za-z0-9-]{1,64}")||!prefix.matches("[A-Za-z0-9._ -]{0,32}"))throw new Exception("Invalid adapter authentication header configuration.");
+      if(endpoint.toString().length()>2000)throw new Exception("Adapter action URLs are limited to 2,000 characters.");
       JSONObject schema=action.optJSONObject("parameters");
       if(schema!=null&&(!"object".equals(schema.optString("type","object"))||schema.optJSONObject("properties")==null))
         throw new Exception("Adapter action parameters must be a JSON object schema with a properties object.");
+      if(schema!=null&&schema.toString().length()>20000)throw new Exception("Adapter action parameter schemas are limited to 20 KB.");
       JSONObject properties=schema==null?new JSONObject():schema.optJSONObject("properties");
       if(properties.length()>50)throw new Exception("An adapter action may define at most 50 parameters.");
+      java.util.Iterator<String> propertyNames=properties.keys();
+      while(propertyNames.hasNext()){
+        String property=propertyNames.next();JSONObject definition=properties.optJSONObject(property);
+        if(!property.matches("[A-Za-z0-9_-]{1,64}")||definition==null)throw new Exception("Adapter parameter names and definitions must be valid JSON Schema properties.");
+        String type=definition.optString("type","string");
+        if(!java.util.Arrays.asList("string","integer","number","boolean","array","object").contains(type))throw new Exception("Unsupported adapter parameter type: "+type);
+        if(definition.optString("description","").length()>200)throw new Exception("Adapter parameter descriptions are limited to 200 characters.");
+      }
+      JSONArray required=schema==null?null:schema.optJSONArray("required");
+      if(required!=null)for(int r=0;r<required.length();r++)if(!properties.has(required.optString(r)))throw new Exception("Required adapter parameters must be declared in properties.");
       java.util.regex.Matcher placeholders=java.util.regex.Pattern.compile("\\{([A-Za-z0-9_-]+)\\}").matcher(endpoint.toString());
       while(placeholders.find())if(!properties.has(placeholders.group(1)))throw new Exception("URL path parameter "+placeholders.group(1)+" must be declared in the action parameters schema.");
     }
@@ -141,6 +153,7 @@ public class PluginManager {
   }
 
   public boolean remove(String id)throws Exception {
+    if(id==null||!id.matches("[A-Za-z0-9_-]{1,48}"))throw new Exception("Invalid adapter id.");
     File file=store.safe(store.plugins,id+".json");
     return !file.exists()||file.delete();
   }
@@ -257,7 +270,7 @@ public class PluginManager {
   private boolean isPrivateHost(String host)throws Exception {
     if("localhost".equalsIgnoreCase(host)||host.endsWith(".local"))return true;
     for(InetAddress address:InetAddress.getAllByName(host))
-      if(address.isAnyLocalAddress()||address.isLoopbackAddress()||address.isLinkLocalAddress()||address.isSiteLocalAddress())
+      if(address.isAnyLocalAddress()||address.isLoopbackAddress()||address.isLinkLocalAddress()||address.isSiteLocalAddress()||address.isMulticastAddress()||(address instanceof java.net.Inet6Address&&(address.getAddress()[0]&0xfe)==0xfc))
         return true;
     return false;
   }
