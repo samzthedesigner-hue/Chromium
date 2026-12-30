@@ -3,7 +3,7 @@
 Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the offline voice model, builds a universal arm64-v8a + x86_64 debug/release APK, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum APK size, and publishes tagged builds as GitHub Releases. Every main-branch commit runs the complete build and test pipeline; manual dispatch and release tags are also supported.
+Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the pinned sherpa-onnx Android runtime and offline voice model, builds a universal arm64-v8a + x86_64 debug/release APK, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum APK size, and publishes tagged builds as GitHub Releases. Every main-branch commit runs the complete build and test pipeline; manual dispatch and release tags are also supported.
 
 ## Architecture
 - **Groq**: configurable reasoning model, default `openai/gpt-oss-20b`. Groq supplies reasoning while Chromium native tools handle search, code execution and device operations. No Compound models.
@@ -19,7 +19,7 @@ Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub 
 - **Code execution scope**: the app includes sandboxed JavaScript plus a restricted Python subset interpreter. The Python interpreter allows arithmetic, collections, variables, conditionals, bounded loops, user-defined functions, tuple unpacking, comprehensions, whitelisted collection methods, and selected numeric/statistical functions; imports, arbitrary attribute access, file/network/process APIs, and Java/Android access are blocked. This is deliberately not unrestricted CPython.
 - **Image research**: Wikimedia Commons results include source/license/creator metadata; saved images receive a separate attribution record in the Library.
 
-The app requests access to files through Android's Storage Access Framework. API keys are configured in app Settings and are never stored in GitHub Actions.
+The app requests access to files through Android's Storage Access Framework. API keys are configured in app Settings and are never stored in GitHub Actions. For local builds, run `bash scripts/fetch-sherpa-onnx.sh` before Gradle; CI runs this checksum-verified dependency fetch automatically.
 
 
 ## Media and document processing
