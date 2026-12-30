@@ -39,9 +39,9 @@ public class MainActivity extends Activity {
   EditText q=field(b,"Search integrations, plugins or APIs","calendar, project management, file storage");
   EditText u=field(b,"Install manifest URL (HTTPS JSON)","");
   new AlertDialog.Builder(this).setTitle("Plugins & adapters").setView(b)
-   .setPositiveButton("Search catalogue",(d,w)->new Thread(()->{
+   .setPositiveButton("Search catalogue",(d,w)->{String query=q.getText().toString();new Thread(()->{
     try{
-     JSONArray results=new PluginManager(this,store).searchResults(q.getText().toString());
+     JSONArray results=new PluginManager(this,store).searchResults(query);
      if(results.length()==0){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("No adapter results").setMessage("No matching results were found. Try a more specific service or API name.").setPositiveButton("Close",null).show());return;}
      String[] rows=new String[results.length()];
      for(int i=0;i<results.length();i++){JSONObject item=results.getJSONObject(i);rows[i]=item.optString("title")+"\n"+item.optString("url");}
@@ -57,11 +57,11 @@ public class MainActivity extends Activity {
        .setNegativeButton("Back",null).show();
      }).setNegativeButton("Close",null).show());
     }catch(Exception e){runOnUiThread(()->status.setText("Adapter search failed: "+e.getMessage()));}
-   }).start())
-   .setNeutralButton("Install manifest",(d,w)->new Thread(()->{
-    try{JSONObject m=new PluginManager(this,store).install(u.getText().toString().trim());runOnUiThread(()->status.setText("Installed adapter: "+m.optString("name",m.optString("id"))));}
+   }).start();})
+   .setNeutralButton("Install manifest",(d,w)->{String manifestUrl=u.getText().toString().trim();new Thread(()->{
+    try{JSONObject m=new PluginManager(this,store).install(manifestUrl);runOnUiThread(()->status.setText("Installed adapter: "+m.optString("name",m.optString("id"))));}
     catch(Exception e){runOnUiThread(()->status.setText("Install failed: "+e.getMessage()));}
-   }).start())
+   }).start();})
    .setNegativeButton("Installed adapters",(d,w)->{
     try{
      JSONArray a=new PluginManager(this,store).installed();String[] names=new String[a.length()];
