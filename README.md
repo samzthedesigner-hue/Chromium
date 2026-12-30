@@ -7,11 +7,13 @@ Open with Android Studio or run `gradle assembleDebug assembleRelease`. The GitH
 
 ## Architecture
 - **Groq**: configurable reasoning model only. No Compound models; hosted browser/code tools are not required.
-- **Native tools**: safe calculator, HTTPS fetch, app-side web search, workspace and Library operations.
+- **Native tools**: safe calculator, isolated JavaScript interpreter (no Java/Android/network/filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
 - **Library**: separate reusable private file store with metadata/hash index.
 - **Memory**: separate persistent fact store.
 - **Tasks**: persistent queue, Android AlarmManager scheduling and foreground execution service. Android may defer background alarms under system power policy; no app-imposed daily task counter.
 - **Plugins/adapters**: installable declarative HTTPS adapter manifests. The base app does not contain vendor-specific integrations or execute downloaded code. Credentials are supplied by the user at invocation from their Vault.
-- **Voice**: Android speech recognition and Android Text-to-Speech; no large bundled model assets.
+- **Voice**: Android speech recognition and Android Text-to-Speech; no large bundled model assets. The system TTS voice depends on voices installed on the device.
+- **Code execution scope**: the built-in interpreter currently executes sandboxed JavaScript only; Python execution is not included.
+- **Image research**: Wikimedia Commons results include source/license/creator metadata; saved images receive a separate attribution record in the Library.
 
 The app requests access to files through Android's Storage Access Framework. API keys are configured in app Settings and are never stored in GitHub Actions.
