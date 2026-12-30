@@ -439,6 +439,8 @@ public class ChromiumCoreInstrumentedTest {
         new org.json.JSONObject().put("type","string").put("x-mcp-header","Region")));
     org.json.JSONObject valid=new org.json.JSONObject().put("name","query").put("inputSchema",validSchema);
     assertTrue(McpClient.isValidToolDefinition(valid));
+    assertTrue(McpClient.isValidToolDefinition(new org.json.JSONObject().put("name","no_arguments")
+      .put("inputSchema",new org.json.JSONObject().put("type","object"))));
     org.json.JSONObject numeric=new org.json.JSONObject().put("name","bad_number").put("inputSchema",
       new org.json.JSONObject().put("type","object").put("properties",new org.json.JSONObject().put("region",
         new org.json.JSONObject().put("type","number").put("x-mcp-header","Region"))));
