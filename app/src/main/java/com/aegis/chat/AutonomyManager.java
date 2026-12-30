@@ -25,9 +25,12 @@ public final class AutonomyManager {
     if(scoped!=null)return scoped;
     scoped=getObject("tool_permissions",tool);
     if(scoped!=null)return scoped;
-    if(MANUAL.equals(mode()))return "confirm";
+    String currentMode=mode();
+    if(MANUAL.equals(currentMode))return "confirm";
     if(isReadOnlyTool(tool))return "read";
-    if("write_file".equals(tool)||"library_import_workspace".equals(tool)||"library_create_folder".equals(tool))return "allow";
+    if("write_file".equals(tool))return "allow";
+    if((AUTONOMOUS.equals(currentMode)||SCHEDULED.equals(currentMode))
+        &&("library_import_workspace".equals(tool)||"library_create_folder".equals(tool)||"remember".equals(tool)||"save_image".equals(tool)))return "allow";
     return "confirm";
   }
 
