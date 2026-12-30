@@ -64,6 +64,10 @@ public final class ImageSearch {
       String safe=title==null?"commons-image":title.replaceAll("[^A-Za-z0-9._-]","_");
       if(safe.length()>48)safe=safe.substring(0,48);
       String name=safe+"-"+urlHash(imageUrl).substring(0,12)+ext;
+      if(library.exists(name)){
+        if(library.exists(name+".attribution.txt"))return "Already saved "+name+" with its attribution record in Chromium Library.";
+        throw new Exception("An image with this content already exists but its attribution record is missing. Repair or remove that Library item before importing again.");
+      }
       try{
         library.importFile(name,new ByteArrayInputStream(bytes.toByteArray()),type);
         String attribution="Title: "+title+"\nSource: "+source+"\nLicense: "+licence+"\nArtist: "+(artist==null?"":artist)+"\nImported: "+System.currentTimeMillis()+"\n";
