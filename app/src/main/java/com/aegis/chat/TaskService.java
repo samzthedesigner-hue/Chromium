@@ -69,7 +69,7 @@ public class TaskService extends Service {
           Agent agent=new Agent();
           JSONArray history=new JSONArray().put(new JSONObject().put("role","user").put("content",task.optString("prompt")));
           JSONArray resume=task.optJSONArray("messages");
-          Tools tools=new Tools(store,what->false);
+          Tools tools=new Tools(store,what->false,true);
           String result=agent.runTask(prefs,store,tools,history,this::notifyProgress,resume,
             messages->queue.checkpoint(id,messages));
 
