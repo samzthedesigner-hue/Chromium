@@ -126,6 +126,7 @@ public class LibraryStore{
     if(n.endsWith(".html")||n.endsWith(".htm"))x=x.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ").replaceAll("(?is)<[^>]+>"," ");
     return decodeXml(x).replaceAll("\\s+"," ").trim();
   }
+  if(n.endsWith(".pdf")){String text=PdfEditor.extractText(store.context,f,100);return text.isEmpty()?null:text;}
   if(n.endsWith(".docx"))return docx(f);
   if(n.endsWith(".xlsx"))return xlsx(f);
   if(n.endsWith(".pptx"))return pptx(f);
