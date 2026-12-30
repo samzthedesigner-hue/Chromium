@@ -25,6 +25,10 @@ class PythonSandboxTests(unittest.TestCase):
     def test_bounded_comprehensions(self):
         self.assertEqual(sandbox.run("print([x * x for x in range(4)])"), "[0, 1, 4, 9]\n")
 
+    def test_recursive_user_function(self):
+        source = "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)\nprint(factorial(5))"
+        self.assertEqual(sandbox.run(source), "120\n")
+
     def test_import_is_blocked(self):
         self.assertIn("Unsupported statement", sandbox.run("import os"))
 
