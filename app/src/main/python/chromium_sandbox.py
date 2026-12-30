@@ -161,7 +161,7 @@ class _Runner:
                     raise ValueError("This function does not accept keyword arguments.")
                 kwargs[kw.arg] = self.expression(kw.value)
             if node.func.id == "print":
-                self.output.append(kwargs.get("sep", " ").join(str(x) for x in args) + kwargs.get("end", "\\n"))
+                self.output.append(kwargs.get("sep", " ").join(str(x) for x in args) + kwargs.get("end", "\n"))
                 if sum(len(x) for x in self.output) > 50000:
                     raise ValueError("Output limit exceeded.")
                 return None
