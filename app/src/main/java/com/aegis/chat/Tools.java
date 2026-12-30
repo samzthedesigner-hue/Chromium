@@ -26,7 +26,8 @@ public class Tools {
     if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));
     if(name.equals("image_search"))return ImageSearch.search(a.getString("query"));
     if(name.equals("save_image"))return ImageSearch.save(store.context,library,a.getString("image_url"),a.getString("title"),a.optString("source_page"),a.optString("license"),a.optString("artist"));
-    if(name.equals("calculate"))return String.valueOf(Calculator.eval(a.getString("expression")));\n    if(name.equals("run_code")){String language=a.optString("language","javascript");if(!"javascript".equalsIgnoreCase(language)&&!"ecmascript".equalsIgnoreCase(language))return "Unsupported local interpreter language. Use javascript.";return CodeInterpreter.runJavaScript(a.getString("source"));}
+    if(name.equals("calculate"))return String.valueOf(Calculator.eval(a.getString("expression")));
+    if(name.equals("run_code")){String language=a.optString("language","javascript");if(!"javascript".equalsIgnoreCase(language)&&!"ecmascript".equalsIgnoreCase(language))return "Unsupported local interpreter language. Use javascript.";return CodeInterpreter.runJavaScript(a.getString("source"));}
     if(name.equals("csv_summary"))return csvSummary(a.getString("name"),a.getString("column"));
     if(name.equals("json_query"))return jsonQuery(a.getString("name"),a.getString("path"));
     File f=store.file(a.getString("name"));if(name.equals("read_file"))return f.exists()?cut(Store.read(f)):"File not found";
