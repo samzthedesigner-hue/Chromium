@@ -25,6 +25,7 @@ dependencies {
     implementation 'com.google.android.gms:play-services-mlkit-image-labeling:17.0.9'
     testImplementation 'junit:junit:4.13.2'
     implementation 'org.mozilla:rhino:1.7.15'
+    implementation 'androidx.core:core:1.15.0'
 }
 
 // Keep the base APK dependency-light. Optional integrations and voice packs are not
