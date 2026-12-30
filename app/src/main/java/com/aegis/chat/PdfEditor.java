@@ -63,7 +63,7 @@ public final class PdfEditor {
   public static File addText(Context context,File source,int pageIndex,String text,float x,float y,float size)throws Exception{
     init(context);
     if(text==null||text.trim().isEmpty()||text.length()>2000)throw new Exception("Overlay text must contain 1–2,000 characters.");
-    if(size<6||size>72||x<0||y<0)throw new Exception("Font size must be 6–72 pt and coordinates must be non-negative.");
+    if(!Float.isFinite(size)||!Float.isFinite(x)||!Float.isFinite(y)||size<6||size>72||x<0||y<0)throw new Exception("Font size must be 6–72 pt and coordinates must be finite and non-negative.");
     File output=File.createTempFile("chromium-pdf-annotated-",".pdf",context.getCacheDir());
     try(PDDocument doc=PDDocument.load(source)){
       if(pageIndex<0||pageIndex>=doc.getNumberOfPages())throw new Exception("Page index is outside the PDF.");
