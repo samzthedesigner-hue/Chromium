@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
   choices.add("Bind / change Vault credential");
   choices.add(enabled?"Disable plugin":"Enable plugin");
   choices.add("Update plugin");
-  if(mcp){choices.add("Manage tool permissions");choices.add("Refresh MCP tools");}
+  if(mcp){choices.add("Manage tool permissions");choices.add("Refresh MCP tools");}else choices.add("Manage action permissions");
   choices.add("Remove plugin");
   new AlertDialog.Builder(this).setTitle(adapter.optString("name",id)).setMessage(details.toString()).setItems(choices.toArray(new String[0]),(d,w)->{
     if(w==0)bindAdapterCredential(id);
@@ -114,8 +114,28 @@ public class MainActivity extends Activity {
     else if(w==2){status.setText("Updating plugin…");new Thread(()->{try{JSONObject updated=new PluginManager(this,store).update(id);runOnUiThread(()->{status.setText("Plugin updated.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("Plugin update failed: "+e.getMessage()));}},"Chromium-Plugin-Update").start();}
     else if(mcp&&w==3)manageMcpToolPermissions(id);
     else if(mcp&&w==4){new Thread(()->{try{JSONObject updated=new PluginManager(this,store).refreshMcpTools(id);runOnUiThread(()->{status.setText("Discovered "+updated.optJSONArray("tools").length()+" MCP tools.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("MCP tool discovery failed: "+e.getMessage()));}},"Chromium-MCP-Discovery").start();}
+    else if(!mcp&&w==3)manageRestActionPermissions(id);
     else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
   }).setNegativeButton("Close",null).show();
+ }
+ private void manageRestActionPermissions(String id){
+  try{
+    JSONObject manifest=new JSONObject(Store.read(store.safe(store.plugins,id+".json")));
+    JSONArray actions=manifest.optJSONArray("actions");if(actions==null||actions.length()==0){status.setText("This adapter has no actions.");return;}
+    String[] rows=new String[actions.length()];
+    PluginManager manager=new PluginManager(this,store);
+    for(int i=0;i<actions.length();i++){JSONObject action=actions.getJSONObject(i);String name=action.optString("name");rows[i]=name+" · "+manager.permissionForAction("adapter_"+id+"_"+name);}
+    new AlertDialog.Builder(this).setTitle("Adapter action permissions").setItems(rows,(d,index)->{
+      JSONObject action=actions.optJSONObject(index);if(action==null)return;
+      String name=action.optString("name");boolean readOnly="GET".equalsIgnoreCase(action.optString("method","GET"));
+      String[] choices=readOnly?new String[]{"Read-only background access","Confirm every use","Allow automatically","Deny"}:new String[]{"Confirm every use","Allow automatically","Deny"};
+      new AlertDialog.Builder(this).setTitle(name).setItems(choices,(x,choice)->{
+        String permission=readOnly?(choice==0?"read":choice==1?"confirm":choice==2?"allow":"deny"):(choice==0?"confirm":choice==1?"allow":"deny");
+        try{manager.setActionPermission(id,name,permission);status.setText("Permission updated for "+name+".");}
+        catch(Exception e){status.setText("Permission change rejected: "+e.getMessage());}
+      }).setNegativeButton("Cancel",null).show();
+    }).setNegativeButton("Close",null).show();
+  }catch(Exception e){status.setText("Could not load adapter permissions: "+e.getMessage());}
  }
  private void manageMcpToolPermissions(String id){
   try{
