@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
      for(int i=0;i<results.length();i++){JSONObject item=results.getJSONObject(i);rows[i]=(item.optString("kind","rest").equals("mcp")?"MCP · ":"REST adapter · ")+item.optString("title")+"\n"+item.optString("url");}
      runOnUiThread(()->new AlertDialog.Builder(this).setTitle("MCP catalogue · select to install").setItems(rows,(x,index)->{
       JSONObject item=results.optJSONObject(index);if(item==null)return;
-      String url=item.optString("url"),title=item.optString("title");
+      String url=item.optString("url"),title=item.optString("title"),description=item.optString("description","");
       new AlertDialog.Builder(this).setTitle(title).setMessage(item.optString("description","")+"\n\n"+("mcp".equals(item.optString("kind"))?"Remote MCP endpoint: "+url+"\nChromium connects using Streamable HTTP and does not download server code.":"REST adapter manifest: "+url+"\nOnly install a trusted JSON manifest; adapter definitions cannot execute downloaded code."))
        .setPositiveButton("Install plugin",(a,z)->new Thread(()->{
         try{JSONObject installed=new PluginManager(this,store).installFromSearchResult(item);runOnUiThread(()->status.setText("Installed plugin: "+installed.optString("name",installed.optString("id"))+" · "+installed.optJSONArray("tools").length()+" tools"+(installed.has("discoveryError")?" · bind Vault credentials and refresh tools":"")));}
