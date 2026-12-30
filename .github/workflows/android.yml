@@ -15,20 +15,22 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build debug and release APKs
         run: gradle --no-daemon assembleDebug assembleRelease
-      - name: Enforce 150 MB APK ceiling
+      - name: Enforce 150 MiB APK ceiling
         shell: bash
         run: |
           set -euo pipefail
-          find app/build/outputs/apk -name '*.apk' -print0 | while IFS= read -r -d '' apk; do
+          while IFS= read -r -d '' apk; do
             bytes=$(stat -c%s "$apk")
             echo "$apk: $bytes bytes"
-            test "$bytes" -le 157286400 || { echo "APK exceeds 150 MiB"; exit 1; }
-          done
+            if (( bytes > 157286400 )); then echo "APK exceeds 150 MiB"; exit 1; fi
+          done < <(find app/build/outputs/apk -name '*.apk' -print0)
       - uses: actions/upload-artifact@v4
         with:
           name: chromium-apks
