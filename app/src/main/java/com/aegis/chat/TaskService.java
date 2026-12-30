@@ -5,6 +5,7 @@ import android.content.*;
 import android.os.*;
 import android.content.SharedPreferences;
 import org.json.*;
+import java.io.File;
 
 /** Runs persistent, resumable research and work tasks under Android foreground-service rules. */
 public class TaskService extends Service {
