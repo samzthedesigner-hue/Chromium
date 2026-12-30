@@ -1,8 +1,52 @@
 package com.aegis.chat;
-import android.app.*;import android.content.*;import android.os.Build;
-/** Battery-aware persistent task scheduling. Android may defer background work under Doze. */
-public final class TaskScheduler{
- private final Context c; public TaskScheduler(Context c){this.c=c.getApplicationContext();}
- public void schedule(String id,long at){Intent i=new Intent(c,TaskAlarmReceiver.class).setAction("com.chromium.RUN_TASK").putExtra("task_id",id);PendingIntent p=PendingIntent.getBroadcast(c,id.hashCode(),i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);AlarmManager a=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(a!=null){if(Build.VERSION.SDK_INT>=23)a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,Math.max(System.currentTimeMillis()+1000,at),p);else a.set(AlarmManager.RTC_WAKEUP,Math.max(System.currentTimeMillis()+1000,at),p);}}
- public void cancel(String id){Intent i=new Intent(c,TaskAlarmReceiver.class).setAction("com.chromium.RUN_TASK");PendingIntent p=PendingIntent.getBroadcast(c,id.hashCode(),i,PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);if(p!=null){AlarmManager a=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);if(a!=null)a.cancel(p);p.cancel();}}
+
+import android.content.Context;
+import androidx.work.*;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+/** WorkManager-backed durable scheduler. Work survives process death and device reboot. */
+public final class TaskScheduler {
+  public static final String TAG="chromium_tasks";
+  private final Context context;
+  public TaskScheduler(Context c){context=c.getApplicationContext();}
+
+  private String unique(String id){return "chromium_task_"+id;}
+
+  public void schedule(String id,long at){
+    enqueue(id,at,ExistingWorkPolicy.KEEP);
+  }
+
+  /** Queue a continuation after the current worker finishes, including after worker interruption. */
+  public void scheduleContinuation(String id,long at){
+    enqueue(id,at,ExistingWorkPolicy.APPEND_OR_REPLACE);
+  }
+
+  private void enqueue(String id,long at,ExistingWorkPolicy policy){
+    long delay=Math.max(0L,at-System.currentTimeMillis());
+    Data input=new Data.Builder().putString("task_id",id).build();
+    OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(TaskWorker.class)
+      .setInputData(input).setInitialDelay(delay,TimeUnit.MILLISECONDS).addTag(TAG).build();
+    WorkManager.getInstance(context).enqueueUniqueWork(unique(id),policy,request);
+  }
+
+  public void cancel(String id){
+    WorkManager.getInstance(context).cancelUniqueWork(unique(id));
+  }
+
+  /** IDs with an enqueued, blocked or actively running worker. */
+  public Set<String> activeTaskIds(){
+    HashSet<String> ids=new HashSet<>();
+    try{
+      List<WorkInfo> infos=WorkManager.getInstance(context).getWorkInfosByTag(TAG).get(5,TimeUnit.SECONDS);
+      for(WorkInfo info:infos){
+        WorkInfo.State state=info.getState();
+        if(state==WorkInfo.State.ENQUEUED||state==WorkInfo.State.RUNNING||state==WorkInfo.State.BLOCKED){
+          String id=info.getInputData().getString("task_id");
+          if(id!=null&&!id.isEmpty())ids.add(id);
+        }
+      }
+    }catch(Exception ignored){}
+    return ids;
+  }
 }
