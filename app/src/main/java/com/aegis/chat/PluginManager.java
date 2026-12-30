@@ -89,17 +89,28 @@ public class PluginManager {
     StringBuilder suffix=new StringBuilder();for(int i=0;i<4;i++)suffix.append(String.format(Locale.US,"%02x",digest[i]));
     String id="mcp_"+base+"_"+suffix;
     File file=store.safe(store.plugins,id+".json");
-    if(file.exists())throw new Exception("This MCP server is already installed.");
+    if(file.exists())throw new Exception("This MCP server is already installed. Use Update or open its settings.");
+    JSONArray remoteHeaders=result.optJSONArray("headers");if(remoteHeaders==null)remoteHeaders=new JSONArray();
+    String authHeader="Authorization",authPrefix="Bearer";
+    if(remoteHeaders.length()>0){
+      JSONObject first=remoteHeaders.optJSONObject(0);
+      if(first!=null){authHeader=first.optString("name","Authorization");if(!"Authorization".equalsIgnoreCase(authHeader))authPrefix="";}
+    }
     JSONObject manifest=new JSONObject().put("kind","mcp").put("id",id)
       .put("name",result.optString("title",registryName)).put("description",result.optString("description",""))
-      .put("registryName",registryName).put("version",result.optString("version","latest"))
-      .put("url",endpoint).put("credentialKey","").put("enabled",true)
-      .put("installedAt",System.currentTimeMillis()).put("tools",new JSONArray());
+      .put("registryName",registryName).put("registryUrl",result.optString("registry_url",""))
+      .put("version",result.optString("version","latest")).put("url",endpoint)
+      .put("remoteHeaders",remoteHeaders).put("authHeader",authHeader).put("authPrefix",authPrefix)
+      .put("credentialKey","").put("credentialBindings",new JSONObject())
+      .put("permissions",new JSONObject()).put("enabled",true)
+      .put("installedAt",System.currentTimeMillis()).put("tools",new JSONArray())
+      .put("connectionState","not_tested");
     try{
-      JSONArray tools=McpClient.listTools(manifest,"");
-      manifest.put("tools",tools);
+      JSONArray tools=McpClient.listTools(manifest,credentialsFor(manifest));
+      manifest.put("tools",tools).put("connectionState","connected").put("lastConnected",System.currentTimeMillis());
     }catch(Exception discovery){
-      manifest.put("discoveryError",discovery.getMessage()==null?"Tool discovery requires a Vault credential.":discovery.getMessage());
+      manifest.put("discoveryError",discovery.getMessage()==null?"Connection test required.":discovery.getMessage())
+        .put("connectionState","needs_configuration");
     }
     Store.write(file,manifest.toString(),false);
     return manifest;
@@ -111,12 +122,115 @@ public class PluginManager {
     if(!file.isFile())throw new Exception("Installed MCP server not found.");
     JSONObject manifest=new JSONObject(Store.read(file));
     if(!"mcp".equals(manifest.optString("kind")))throw new Exception("This adapter is not an MCP server.");
-    String credentialKey=manifest.optString("credentialKey","");
-    String credential=credentialKey.isEmpty()?"":new VaultStore(context).get(credentialKey);
-    JSONArray tools=McpClient.listTools(manifest,credential);
-    manifest.put("tools",tools).remove("discoveryError").put("toolsRefreshedAt",System.currentTimeMillis());
+    JSONArray tools=McpClient.listTools(manifest,credentialsFor(manifest));
+    manifest.put("tools",tools).remove("discoveryError").put("connectionState","connected")
+      .put("lastConnected",System.currentTimeMillis()).put("toolsRefreshedAt",System.currentTimeMillis());
     Store.write(file,manifest.toString(),false);
     return manifest;
+  }
+
+  public String testConnection(String id)throws Exception{
+    JSONObject manifest=refreshMcpTools(id);
+    return "Connected to "+manifest.optString("name")+" · "+manifest.optJSONArray("tools").length()+" MCP tools discovered.";
+  }
+
+  private java.util.Map<String,String> credentialsFor(JSONObject manifest)throws Exception{
+    java.util.HashMap<String,String> headers=new java.util.HashMap<>();
+    VaultStore vault=new VaultStore(context);
+    JSONObject bindings=manifest.optJSONObject("credentialBindings");
+    if(bindings!=null){
+      java.util.Iterator<String> keys=bindings.keys();
+      while(keys.hasNext()){
+        String header=keys.next(),credentialName=bindings.optString(header,"");
+        if(credentialName.isEmpty())continue;
+        String secret=vault.get(credentialName);
+        if(secret==null||secret.isEmpty())throw new Exception("Vault credential "+credentialName+" is unavailable.");
+        String prefix="Authorization".equalsIgnoreCase(header)?"Bearer ":"";
+        headers.put(header,prefix+secret);
+      }
+    }
+    String legacy=manifest.optString("credentialKey","");
+    if(headers.isEmpty()&&!legacy.isEmpty()){
+      String secret=vault.get(legacy);
+      if(secret!=null&&!secret.isEmpty()){
+        String header=manifest.optString("authHeader","Authorization"),prefix=manifest.optString("authPrefix","Bearer");
+        headers.put(header,prefix.isEmpty()?secret:prefix+" "+secret);
+      }
+    }
+    return headers;
+  }
+
+  public void bindMcpCredential(String id,String header,String credentialName)throws Exception{
+    if(id==null||!id.matches("mcp_[A-Za-z0-9_-]{1,40}"))throw new Exception("Invalid MCP server ID.");
+    if(header==null||!header.matches("[A-Za-z0-9-]{1,64}"))throw new Exception("Invalid HTTP authentication header name.");
+    if(credentialName==null||!credentialName.matches("[A-Za-z0-9._-]{1,64}"))throw new Exception("Invalid Vault credential name.");
+    String secret=new VaultStore(context).get(credentialName);
+    if(secret==null||secret.isEmpty())throw new Exception("That Vault entry is empty or unavailable.");
+    File file=store.safe(store.plugins,id+".json");if(!file.isFile())throw new Exception("Installed MCP server not found.");
+    JSONObject manifest=new JSONObject(Store.read(file));
+    JSONObject bindings=manifest.optJSONObject("credentialBindings");if(bindings==null)bindings=new JSONObject();
+    bindings.put(header,credentialName);manifest.put("credentialBindings",bindings);
+    Store.write(file,manifest.toString(),false);
+  }
+
+  public void setToolPermission(String id,String toolName,String permission)throws Exception{
+    if(!"read".equals(permission)&&!"confirm".equals(permission)&&!"allow".equals(permission)&&!"deny".equals(permission))
+      throw new Exception("Permission must be read, confirm, allow or deny.");
+    File file=store.safe(store.plugins,id+".json");if(!file.isFile())throw new Exception("Installed adapter not found.");
+    JSONObject manifest=new JSONObject(Store.read(file));
+    JSONArray tools=manifest.optJSONArray("tools");JSONObject selected=null;
+    if(tools!=null)for(int i=0;i<tools.length();i++){JSONObject tool=tools.optJSONObject(i);if(tool!=null&&toolName.equals(tool.optString("name")))selected=tool;}
+    if(selected==null)throw new Exception("MCP tool not found.");
+    JSONObject annotations=selected.optJSONObject("annotations");
+    boolean readOnly=annotations!=null&&annotations.optBoolean("readOnlyHint",false)&&!(annotations.optBoolean("destructiveHint",false));
+    if("read".equals(permission)&&!readOnly)throw new Exception("Only tools declared read-only by the MCP server can be granted background read permission.");
+    JSONObject permissions=manifest.optJSONObject("permissions");if(permissions==null)permissions=new JSONObject();
+    permissions.put(toolName,permission);manifest.put("permissions",permissions);
+    Store.write(file,manifest.toString(),false);
+  }
+
+  public String permissionForTool(String functionName)throws Exception{
+    JSONArray adapters=installed();
+    for(int i=0;i<adapters.length();i++){
+      JSONObject manifest=adapters.getJSONObject(i);if(!"mcp".equals(manifest.optString("kind")))continue;
+      String id=manifest.optString("id");JSONArray tools=manifest.optJSONArray("tools");if(tools==null)continue;
+      for(int j=0;j<tools.length();j++){
+        JSONObject tool=tools.optJSONObject(j);if(tool==null)continue;
+        if(mcpToolName(id,tool.optString("name")).equals(functionName)){
+          JSONObject permissions=manifest.optJSONObject("permissions");
+          if(permissions!=null&&permissions.has(tool.optString("name")))return permissions.optString(tool.optString("name"));
+          JSONObject annotations=tool.optJSONObject("annotations");
+          return annotations!=null&&annotations.optBoolean("readOnlyHint",false)&&!annotations.optBoolean("destructiveHint",false)?"read":"confirm";
+        }
+      }
+    }
+    return "deny";
+  }
+
+  public JSONObject update(String id)throws Exception{
+    File file=store.safe(store.plugins,id+".json");if(!file.isFile())throw new Exception("Installed adapter not found.");
+    JSONObject current=new JSONObject(Store.read(file));
+    if("mcp".equals(current.optString("kind"))){
+      JSONArray results=McpClient.discover(current.optString("registryName"));
+      JSONObject latest=null;
+      for(int i=0;i<results.length();i++){JSONObject item=results.optJSONObject(i);if(item!=null&&current.optString("registryName").equals(item.optString("registry_name"))){latest=item;break;}}
+      if(latest==null)throw new Exception("No active remote version was found in the official MCP Registry.");
+      current.put("url",latest.optString("url")).put("version",latest.optString("version"))
+        .put("remoteHeaders",latest.optJSONArray("headers")==null?new JSONArray():latest.optJSONArray("headers"))
+        .put("registryUrl",latest.optString("registry_url")).put("updatedAt",System.currentTimeMillis());
+      Store.write(file,current.toString(),false);
+      return refreshMcpTools(id);
+    }
+    String source=current.optString("installedFrom","");
+    if(source.isEmpty())throw new Exception("This adapter has no update manifest URL.");
+    JSONObject fresh=validateRestManifest(fetchJson(source),source);
+    if(!id.equals(fresh.optString("id")))throw new Exception("The update manifest ID does not match the installed adapter.");
+    fresh.put("credentialKey",current.optString("credentialKey",""))
+      .put("enabled",current.optBoolean("enabled",true))
+      .put("installedAt",current.optLong("installedAt",System.currentTimeMillis()))
+      .put("updatedAt",System.currentTimeMillis());
+    Store.write(file,fresh.toString(),false);
+    return fresh;
   }
 
   public JSONArray installed()throws Exception {
