@@ -188,6 +188,8 @@ public class ChromiumCoreInstrumentedTest {
       manager.addToolDefinitions(definitions);
       found=false;for(int i=0;i<definitions.length();i++)if("adapter_chromium_smoke_adapter_list_items".equals(definitions.getJSONObject(i).getJSONObject("function").optString("name")))found=true;
       assertFalse("Disabled adapter action must not be exposed.",found);
+      assertEquals("confirm",manager.permissionForAction("adapter_chromium_smoke_adapter_list_items"));
+      manager.setActionPermission("chromium_smoke_adapter","list_items","read");
       assertEquals("read",manager.permissionForAction("adapter_chromium_smoke_adapter_list_items"));
       manager.setActionPermission("chromium_smoke_adapter","list_items","deny");
       assertEquals("deny",manager.permissionForAction("adapter_chromium_smoke_adapter_list_items"));
