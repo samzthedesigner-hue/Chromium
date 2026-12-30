@@ -64,7 +64,9 @@ public class Agent {
       msgs = new JSONArray().put(new JSONObject().put("role","system").put("content",systemMessage));
       for (int i=Math.max(0,history.length()-12);i<history.length();i++) msgs.put(history.get(i));
     }
-    String model = p.getString("agent_model","openai/gpt-oss-20b");
+    String model = p.getString("agent_model","openai/gpt-oss-20b").trim();
+    if(model.isEmpty())model="openai/gpt-oss-20b";
+    if(model.toLowerCase(java.util.Locale.US).contains("compound"))throw new Exception("Groq Compound models are not supported in Chromium. Choose a non-Compound reasoning model.");
     JSONArray defs = new JSONArray();
     tools.addDefs(defs);
     if(model.startsWith("openai/gpt-oss")){
@@ -75,7 +77,7 @@ public class Agent {
       completePendingTools(msgs,tools,listener,checkpoint);
       listener.status("Reasoning · step "+(step+1));
       JSONObject req = new JSONObject().put("model",model).put("messages",msgs).put("tools",defs).put("tool_choice","auto");
-      if(model.startsWith("openai/gpt-oss")) req.put("reasoning_effort","low");
+      if(model.startsWith("openai/gpt-oss")) req.put("reasoning_effort","medium");
       JSONObject message = post(new VaultStore(s.context).get("groq_api_key"),req.toString())
         .getJSONArray("choices").getJSONObject(0).getJSONObject("message");
       String txt = message.isNull("content") ? "" : message.optString("content");
