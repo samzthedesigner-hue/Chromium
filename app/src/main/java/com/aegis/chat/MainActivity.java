@@ -192,8 +192,8 @@ public class MainActivity extends Activity {
     else if(w==2){status.setText("Updating plugin…");new Thread(()->{try{JSONObject updated=new PluginManager(this,store).update(id);runOnUiThread(()->{status.setText("Plugin updated.");showAdapterOptions(updated);});}catch(Exception e){runOnUiThread(()->status.setText("Plugin update failed: "+e.getMessage()));}},"Chromium-Plugin-Update").start();}
     else if(mcp&&w==3)manageMcpToolPermissions(id);
     else if(mcp&&w==4)testAdapterConnection(id);
-    else if(!mcp&&w==3)manageRestActionPermissions(id);
-    else if(!mcp&&w==4)testAdapterConnection(id);
+    else if(!mcp&&w==3)testAdapterConnection(id);
+    else if(!mcp&&w==4)manageRestActionPermissions(id);
     else new AlertDialog.Builder(this).setMessage("Remove plugin "+id+"?").setPositiveButton("Remove",(x,y)->{try{new PluginManager(this,store).remove(id);status.setText("Plugin removed.");}catch(Exception e){status.setText(e.getMessage());}}).setNegativeButton("Cancel",null).show();
   }).setNegativeButton("Close",null).show();
  }
