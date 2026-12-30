@@ -18,7 +18,7 @@ public final class AutonomyManager {
 
   public String permission(String tool,String taskId,String project){
     if(tool==null)return "confirm";
-    if(tool.startsWith("mcp_")||tool.startsWith("adapter_"))return "inherit";
+    if(tool.startsWith("mcp_")||tool.startsWith("adapter_"))return MANUAL.equals(mode())?"confirm":"inherit";
     String scoped=get(nested("task_permissions",taskId),tool);
     if(scoped!=null)return scoped;
     scoped=get(nested("project_permissions",project),tool);
