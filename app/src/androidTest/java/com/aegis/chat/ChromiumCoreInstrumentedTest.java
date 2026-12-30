@@ -331,6 +331,8 @@ public class ChromiumCoreInstrumentedTest {
       }
       assertNotNull("Cached MCP tool should be exposed to Groq.",functionName);
       assertTrue("Generated model tool names must fit the API limit.",functionName.length()<=64);
+      assertEquals("confirm",manager.permissionForTool(functionName));
+      manager.setToolPermission(id,"list_records","read");
       assertEquals("read",manager.permissionForTool(functionName));
       manager.setToolPermission(id,"list_records","deny");
       assertEquals("deny",manager.permissionForTool(functionName));
