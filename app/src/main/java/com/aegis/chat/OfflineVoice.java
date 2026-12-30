@@ -42,14 +42,14 @@ public final class OfflineVoice {
     }
     if(model.length()<1024*1024||tokens.length()==0||lexicon.length()==0)
       throw new Exception("Bundled offline voice assets are incomplete.");
-    OfflineTtsVitsModelConfig vits=OfflineTtsVitsModelConfig.builder()
-      .setModel(model.getAbsolutePath()).setTokens(tokens.getAbsolutePath())
-      .setLexicon(lexicon.getAbsolutePath()).build();
-    OfflineTtsModelConfig modelConfig=OfflineTtsModelConfig.builder()
-      .setVits(vits).setProvider("cpu").setNumThreads(2).build();
-    OfflineTtsConfig config=OfflineTtsConfig.builder().setModel(modelConfig)
-      .setMaxNumSentences(1).setSilenceScale(0.2f).build();
-    engine=new OfflineTts(config);
+    OfflineTtsVitsModelConfig vits=new OfflineTtsVitsModelConfig();
+    vits.setModel(model.getAbsolutePath());vits.setTokens(tokens.getAbsolutePath());
+    vits.setLexicon(lexicon.getAbsolutePath());
+    OfflineTtsModelConfig modelConfig=new OfflineTtsModelConfig();
+    modelConfig.setVits(vits);modelConfig.setProvider("cpu");modelConfig.setNumThreads(2);
+    OfflineTtsConfig config=new OfflineTtsConfig();
+    config.setModel(modelConfig);config.setMaxNumSentences(1);config.setSilenceScale(0.2f);
+    engine=new OfflineTts(null,config);
   }
 
   public synchronized File synthesize(String text)throws Exception{
