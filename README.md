@@ -52,3 +52,4 @@ If the build job fails with runner_id 0 before any step starts, use the manual *
 - The persistent Library supports nested virtual folders, file moves, folder-specific browsing, rename/delete, indexed search and checksum-based duplicate cleanup. Folder metadata is stored separately from the file bytes.
 - OCR and media-analysis results are cached as separate Library indexes so subsequent chats can reuse extracted text and labels without repeating the on-device processing.
 - Emulator instrumentation checks cover app launch, encrypted Vault round-trips, nested Library folder storage, offline TTS synthesis, task scheduling/cancellation, and vector-preserving PDF rotation on Android 15 and Android 16.
+- Background research can append progress to workspace files and import completed outputs into the reusable Library without overwriting an existing Library item.
