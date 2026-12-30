@@ -10,18 +10,27 @@ import java.io.File;
 /** Runs persistent, resumable research and work tasks under Android foreground-service rules. */
 public class TaskService extends Service {
   private static final String CHANNEL="chromium_tasks";
+  private static volatile TaskService instance;
   private volatile boolean running;
   private volatile Agent activeAgent;
   private volatile String activeTaskId;
   private volatile String cancelledTaskId;
 
   public static void requestCancel(Context context,String taskId){
-    Intent intent=new Intent(context,TaskService.class).setAction("CANCEL_TASK").putExtra("task_id",taskId);
-    if(Build.VERSION.SDK_INT>=26)context.startForegroundService(intent);else context.startService(intent);
+    TaskService service=instance;
+    if(service!=null){service.cancelRequested(taskId);return;}
+    try{Store store=new Store(context);store.safe(store.tasks,taskId+".json").delete();new TaskScheduler(context).cancel(taskId);}catch(Exception ignored){}
+  }
+
+  private void cancelRequested(String taskId){
+    if(taskId==null)return;
+    if(taskId.equals(activeTaskId)){cancelledTaskId=taskId;Agent agent=activeAgent;if(agent!=null)agent.cancel();return;}
+    try{Store store=new Store(this);store.safe(store.tasks,taskId+".json").delete();new TaskScheduler(this).cancel(taskId);}catch(Exception ignored){}
   }
 
   @Override public void onCreate() {
     super.onCreate();
+    instance=this;
     if(Build.VERSION.SDK_INT>=26) {
       NotificationChannel channel=new NotificationChannel(CHANNEL,"Chromium tasks",NotificationManager.IMPORTANCE_LOW);
       ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
@@ -32,8 +41,7 @@ public class TaskService extends Service {
     startForeground(41,notification(running?"Background research is running":"Preparing queued work"));
     if(intent!=null&&"CANCEL_TASK".equals(intent.getAction())) {
       String id=intent.getStringExtra("task_id");
-      if(id!=null&&id.equals(activeTaskId)) { cancelledTaskId=id;if(activeAgent!=null)activeAgent.cancel(); }
-      else if(id!=null) { try{Store store=new Store(this);store.safe(store.tasks,id+".json").delete();new TaskScheduler(this).cancel(id);}catch(Exception ignored){} }
+      cancelRequested(id);
       if(!running) { stopForeground(true);stopSelf(); }
       return START_NOT_STICKY;
     }
@@ -145,6 +153,8 @@ public class TaskService extends Service {
       stopSelf();
     }
   }
+
+  @Override public void onDestroy(){if(instance==this)instance=null;super.onDestroy();}
 
   @Override public IBinder onBind(Intent intent) { return null; }
 }
