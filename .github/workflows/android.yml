@@ -76,13 +76,14 @@ jobs:
 
           curl --fail --location --retry 3 https://www.apache.org/licenses/LICENSE-2.0.txt -o "$VOICE_DIR/APACHE-2.0.txt"
           curl --fail --location --retry 3 https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt -o "$VOICE_DIR/CC0-1.0.txt"
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/cmusphinx/cmudict/master/LICENSE -o "$VOICE_DIR/CMU-BSD-2-Clause.txt"
           echo "joe-medium-int8-644527f29eca0ada" > "$VOICE_DIR/VOICE_VERSION.txt"
           cat > "$VOICE_DIR/VOICE_LICENSE.txt" <<'EOF'
           Voice: Joe, American English male, medium quality, int8.
           Voice model archive: sherpa-onnx vits-piper-en_US-joe-medium-int8, pinned by SHA-256 in the build workflow.
           Voice dataset/model licence: CC0 1.0; full legal code is bundled as CC0-1.0.txt.
           Runtime: sherpa-onnx v2.0.4, Apache-2.0; full licence is bundled as APACHE-2.0.txt.
-          Pronunciation lexicon: lexicon-en-us.txt from the pinned sherpa-onnx tts-models release.
+          Pronunciation lexicon: lexicon-en-us.txt from the pinned sherpa-onnx tts-models release; derived from CMU pronunciation data. CMU dictionary licence is included as CMU-BSD-2-Clause.txt.
           The voice model, lexicon and runtime are bundled for offline CPU speech synthesis. No Piper/eSpeak native phonemizer is required.
           EOF
       - name: Run unit tests
