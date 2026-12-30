@@ -15,8 +15,8 @@ class PythonSandboxTests(unittest.TestCase):
         self.assertEqual(sandbox.run("values = [1, 2, 3, 4]\nprint(sum(values))"), "10\n")
 
     def test_user_functions_and_collection_methods(self):
-        source = "def square(n):\\n    return n * n\\nvalues = []\\nfor n in range(4):\\n    values.append(square(n))\\nprint(values)"
-        self.assertEqual(sandbox.run(source), "[0, 1, 4, 9]\\n")
+        source = "def square(n):\n    return n * n\nvalues = []\nfor n in range(4):\n    values.append(square(n))\nprint(values)"
+        self.assertEqual(sandbox.run(source), "[0, 1, 4, 9]\n")
 
     def test_import_is_blocked(self):
         self.assertIn("Unsupported statement", sandbox.run("import os"))
