@@ -1,14 +1,15 @@
-plugins { id 'com.android.application' }
+plugins { id 'com.android.application'; id 'com.chaquo.python' }
 
 android {
     namespace 'com.aegis.chat'
     compileSdk 35
     defaultConfig {
         applicationId 'com.aegis.chat'
-        minSdk 21
+        minSdk 24
         targetSdk 35
         versionCode 3
         versionName '3.0.0'
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86_64' }
     }
     buildTypes {
         debug { minifyEnabled false }
@@ -19,6 +20,8 @@ android {
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
+
+chaquopy { defaultConfig { version = '3.11' } }
 
 dependencies {
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
