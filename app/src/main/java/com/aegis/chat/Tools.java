@@ -32,9 +32,9 @@ public class Tools {
     if(name.equals("library_search"))return library.searchText(a.getString("query"),5000);
     if(name.equals("ocr_file"))return OcrProcessor.extract(store.context,store.safe(store.library,a.getString("name")));
     if(name.equals("pdf_info"))return PdfEditor.info(store.context,store.safe(store.library,a.getString("name")));
-    if(name.equals("pdf_rotate")){if(confirm==null||!confirm.ask("Rotate PDF "+a.getString("name")+" and save a new copy?"))return "User refused the PDF edit.";File output=PdfEditor.rotate(store.context,store.safe(store.library,a.getString("name")),Integer.parseInt(a.getString("page_index")),Integer.parseInt(a.getString("degrees")));return savePdf(output,a.getString("output_name"));}
-    if(name.equals("pdf_merge")){if(confirm==null||!confirm.ask("Merge the selected PDFs and save a new copy?"))return "User refused the PDF merge.";File output=PdfEditor.merge(store.context,store.safe(store.library,a.getString("first_name")),store.safe(store.library,a.getString("second_name")));return savePdf(output,a.getString("output_name"));}
-    if(name.equals("pdf_add_text")){if(confirm==null||!confirm.ask("Add text to PDF "+a.getString("name")+" and save a new copy?"))return "User refused the PDF edit.";File output=PdfEditor.addText(store.context,store.safe(store.library,a.getString("name")),Integer.parseInt(a.getString("page_index")),a.getString("text"),Float.parseFloat(a.getString("x")),Float.parseFloat(a.getString("y")),Float.parseFloat(a.getString("font_size")));return savePdf(output,a.getString("output_name"));}
+    if(name.equals("pdf_rotate")){if(confirm==null||!confirm.ask("Rotate PDF "+a.getString("name")+" and save a new copy?"))return "User refused the PDF edit.";File output=PdfEditor.rotate(store.context,store.safe(store.library,a.getString("name")),Integer.parseInt(a.getString("page_index")),Integer.parseInt(a.getString("degrees")));return savePdf(output,a.getString("output_name"),a.getString("name"));}
+    if(name.equals("pdf_merge")){if(confirm==null||!confirm.ask("Merge the selected PDFs and save a new copy?"))return "User refused the PDF merge.";File output=PdfEditor.merge(store.context,store.safe(store.library,a.getString("first_name")),store.safe(store.library,a.getString("second_name")));return savePdf(output,a.getString("output_name"),a.getString("first_name"),a.getString("second_name"));}
+    if(name.equals("pdf_add_text")){if(confirm==null||!confirm.ask("Add text to PDF "+a.getString("name")+" and save a new copy?"))return "User refused the PDF edit.";File output=PdfEditor.addText(store.context,store.safe(store.library,a.getString("name")),Integer.parseInt(a.getString("page_index")),a.getString("text"),Float.parseFloat(a.getString("x")),Float.parseFloat(a.getString("y")),Float.parseFloat(a.getString("font_size")));return savePdf(output,a.getString("output_name"),a.getString("name"));}
     if(name.equals("analyze_media"))return MediaAnalyzer.analyze(store.context,store.safe(store.library,a.getString("name")));
     if(name.equals("schedule_task")){long hours=Math.max(0,Long.parseLong(a.optString("delay_hours","0")));JSONObject t=new TaskQueue(store.context,store).enqueue(a.getString("title"),a.getString("prompt"),System.currentTimeMillis()+hours*3600000L+5000,a.optString("cadence","once"));return "Task queued: "+t.toString();}
     if(name.equals("list_tasks"))return new TaskQueue(store.context,store).list().toString(2);
@@ -57,9 +57,12 @@ public class Tools {
     if(name.equals("delete_file")){if(confirm==null||!confirm.ask("Delete "+f.getName()+"?"))return "User refused.";return f.delete()?"Deleted.":"Could not delete.";}
     return "Unknown tool.";
   }catch(Exception e){return "Tool error: "+e.getMessage();}}
-  private String savePdf(File output,String outputName)throws Exception{
+  private String savePdf(File output,String outputName,String...sourceNames)throws Exception{
     String name=outputName==null?"edited.pdf":outputName.trim();
     if(!name.toLowerCase(java.util.Locale.US).endsWith(".pdf"))name+=".pdf";
+    File target=store.safe(store.library,name);
+    for(String source:sourceNames)if(name.equals(source))throw new Exception("Choose a different output filename; the original PDF must remain unchanged.");
+    if(target.exists()&&(confirm==null||!confirm.ask("Overwrite existing Library PDF "+name+"?")))return "User refused to overwrite the existing output PDF.";
     try(java.io.FileInputStream input=new java.io.FileInputStream(output)){library.importFile(name,input,"application/pdf");}
     finally{output.delete();}
     return "Saved edited PDF to Library as "+name+". The original file was preserved.";
