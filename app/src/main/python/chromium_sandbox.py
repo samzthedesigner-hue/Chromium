@@ -163,7 +163,9 @@ class _Runner:
                     v = self.expression(value.value)
                     if value.format_spec:
                         spec = self.expression(value.format_spec)
-                        parts.append(format(v, spec))
+                        if len(spec) > 50 or any(int(width) > 50000 for width in re.findall(r"\\d+", spec)):
+                            raise ValueError("Formatted output width is too large.")
+                        parts.append(self.checked(format(v, spec)))
                     else: parts.append(str(v))
                 else: raise ValueError("Unsupported formatted string.")
             return self.checked("".join(parts))
