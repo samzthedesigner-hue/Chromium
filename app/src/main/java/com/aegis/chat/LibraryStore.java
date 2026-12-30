@@ -9,7 +9,47 @@ public class LibraryStore{
  public synchronized boolean rename(String oldName,String newName)throws Exception{File a=store.safe(store.library,oldName),b=store.safe(store.library,newName);if(!a.exists()||b.exists())return false;if(!a.renameTo(b))return false;for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){File x=store.safe(store.indexes,oldName+suffix),y=store.safe(store.indexes,newName+suffix);if(x.exists())x.renameTo(y);}File meta=store.safe(store.indexes,newName+".json");if(meta.exists()){JSONObject m=new JSONObject(Store.read(meta)).put("name",newName).put("modified",System.currentTimeMillis());Store.write(meta,m.toString(),false);}return true;}
  public synchronized String readText(String name)throws Exception{File idx=store.safe(store.indexes,name+".txt");if(idx.exists())return Store.read(idx);File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;}
  public synchronized String searchText(String query,int limit)throws Exception{String q=query.toLowerCase();StringBuilder out=new StringBuilder();for(File f:list()){if(!f.isFile())continue;String n=f.getName().toLowerCase();if(n.contains(q)){out.append(f.getName()).append('\n');continue;}for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){File idx=store.safe(store.indexes,f.getName()+suffix);if(idx.exists()){String body=Store.read(idx),lower=body.toLowerCase();int at=lower.indexOf(q);if(at>=0){out.append(f.getName()).append(": ").append(body.substring(Math.max(0,at-120),Math.min(body.length(),at+400))).append('\n');break;}}}if(out.length()>limit)break;}return out.length()==0?"No indexed matches.":out.toString();}
- private String extractIndex(File f)throws Exception{String n=f.getName().toLowerCase();if(n.endsWith(".txt")||n.endsWith(".md")||n.endsWith(".csv")||n.endsWith(".json")||n.endsWith(".xml")||n.endsWith(".html")||n.endsWith(".htm")){String x=Store.read(f);if(n.endsWith(".html")||n.endsWith(".htm"))x=x.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ").replaceAll("(?is)<[^>]+>"," ");return x.replaceAll("\\s+"," ").trim();}if(n.endsWith(".docx"))return docx(f);return null;}
+ private String extractIndex(File f)throws Exception{
+  String n=f.getName().toLowerCase();
+  if(n.endsWith(".txt")||n.endsWith(".md")||n.endsWith(".csv")||n.endsWith(".json")||n.endsWith(".xml")||n.endsWith(".html")||n.endsWith(".htm")){
+    String x=Store.read(f);
+    if(n.endsWith(".html")||n.endsWith(".htm"))x=x.replaceAll("(?is)<(script|style)[^>]*>.*?</\\\\1>"," ").replaceAll("(?is)<[^>]+>"," ");
+    return decodeXml(x).replaceAll("\\\\s+"," ").trim();
+  }
+  if(n.endsWith(".docx"))return docx(f);
+  if(n.endsWith(".xlsx"))return xlsx(f);
+  if(n.endsWith(".pptx"))return pptx(f);
+  if(n.endsWith(".odt")||n.endsWith(".ods"))return zippedXml(f,"content.xml");
+  if(n.endsWith(".epub"))return epub(f);
+  return null;
+}
+private String xlsx(File f)throws Exception{
+  StringBuilder out=new StringBuilder();java.util.ArrayList<String> shared=new java.util.ArrayList<>();
+  try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null){
+    String name=e.getName();if(!"xl/sharedStrings.xml".equals(name)&&!name.matches("xl/worksheets/sheet[0-9]+\\\\.xml"))continue;
+    String xml=readZipEntry(z,buf,5*1024*1024);
+    if("xl/sharedStrings.xml".equals(name)){Matcher m=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(xml);while(m.find())shared.add(decodeXml(m.group(1)));}
+    else {Matcher cell=Pattern.compile("<c[^>]*?(?:t=\\"([^\\"]+)\\")?[^>]*>(.*?)</c>",Pattern.DOTALL).matcher(xml);while(cell.find()){
+      String body=cell.group(2);Matcher value=Pattern.compile("<v[^>]*>(.*?)</v>",Pattern.DOTALL).matcher(body);if(value.find()){String v=value.group(1);if("s".equals(cell.group(1))){try{v=shared.get(Integer.parseInt(v));}catch(Exception ignored){}}out.append(decodeXml(v)).append(' ');}
+      Matcher inline=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(body);while(inline.find())out.append(decodeXml(inline.group(1))).append(' ');
+    }}
+    if(out.length()>1000000)break;
+  }}return out.toString().trim();
+}
+private String pptx(File f)throws Exception{
+  StringBuilder out=new StringBuilder();try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null){if(!e.getName().matches("ppt/slides/slide[0-9]+\\\\.xml"))continue;String xml=readZipEntry(z,buf,5*1024*1024);Matcher m=Pattern.compile("<a:t[^>]*>(.*?)</a:t>",Pattern.DOTALL).matcher(xml);while(m.find())out.append(decodeXml(m.group(1))).append(' ');if(out.length()>1000000)break;}}return out.toString().trim();
+}
+private String zippedXml(File f,String target)throws Exception{
+  try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null)if(target.equals(e.getName())){String xml=readZipEntry(z,buf,10*1024*1024);return decodeXml(xml.replaceAll("(?is)<[^>]+>"," ")).replaceAll("\\\\s+"," ").trim();}}
+  return "";
+}
+private String epub(File f)throws Exception{
+  StringBuilder out=new StringBuilder();try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;byte[] buf=new byte[8192];while((e=z.getNextEntry())!=null){String name=e.getName().toLowerCase();if(!(name.endsWith(".xhtml")||name.endsWith(".html")||name.endsWith(".htm")))continue;String xml=readZipEntry(z,buf,5*1024*1024);xml=xml.replaceAll("(?is)<(script|style)[^>]*>.*?</\\\\1>"," ").replaceAll("(?is)<[^>]+>"," ");out.append(decodeXml(xml)).append(' ');if(out.length()>1000000)break;}}return out.toString().replaceAll("\\\\s+"," ").trim();
+}
+private String readZipEntry(ZipInputStream z,byte[] buf,int max)throws Exception{
+  ByteArrayOutputStream out=new ByteArrayOutputStream();int n,total=0;while((n=z.read(buf))!=-1){total+=n;if(total>max)throw new IOException("Office document XML entry exceeds the indexing limit.");out.write(buf,0,n);}return out.toString("UTF-8");
+}
+private String decodeXml(String s){return s.replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\\\"").replace("&apos;","'");}
  private String docx(File f)throws Exception{StringBuilder out=new StringBuilder();try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;while((e=z.getNextEntry())!=null){if("word/document.xml".equals(e.getName())){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] x=new byte[4096];int n;while((n=z.read(x))!=-1)b.write(x,0,n);String xml=b.toString("UTF-8");Matcher m=Pattern.compile("<w:t[^>]*>(.*?)</w:t>",Pattern.DOTALL).matcher(xml);while(m.find())out.append(m.group(1).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">")).append(' ');break;}}}return out.toString().trim();}
  private static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte x:b)s.append(String.format("%02x",x));return s.toString();}
 }
