@@ -2,10 +2,7 @@ name: Chromium Android Build
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -91,6 +88,9 @@ jobs:
           gradle-version: '8.9'
           cache-read-only: false
 
+      - name: Assemble complete debug and release APKs
+        run: gradle --no-daemon assembleDebug assembleRelease
+
       - name: Run unit tests
         run: gradle --no-daemon testDebugUnitTest
 
@@ -114,9 +114,6 @@ jobs:
           profile: pixel_2
           disable-animations: true
           script: gradle --no-daemon connectedDebugAndroidTest
-
-      - name: Build debug and release APKs
-        run: gradle --no-daemon assembleDebug assembleRelease
 
       - name: Enforce 150 MiB APK limit
         shell: bash
