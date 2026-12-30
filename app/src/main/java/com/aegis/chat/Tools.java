@@ -46,7 +46,7 @@ public class Tools {
     if(name.equals("cancel_task")){String id=a.getString("id");return new TaskQueue(store.context,store).remove(id)?"Task cancellation requested.":"Task not found."; }
     if(name.equals("pause_task"))return new TaskQueue(store.context,store).pause(a.getString("id"))?"Task paused.":"Task could not be paused; it may already be completed or cancelled.";
     if(name.equals("resume_task"))return new TaskQueue(store.context,store).resume(a.getString("id"))?"Task resumed.":"Task could not be resumed; it may not be paused.";
-    if(name.startsWith("adapter_")){PluginManager manager=new PluginManager(store.context,store);if(!background&&!manager.isReadOnlyAction(name)&&(confirm==null||!confirm.ask("Allow this installed adapter to perform a "+name.substring("adapter_".length())+" action?")))return "User refused the adapter action.";return manager.invokeTool(name,a,background);}
+    if(name.startsWith("adapter_")||name.startsWith("mcp_")){PluginManager manager=new PluginManager(store.context,store);if(!background&&!manager.isReadOnlyAction(name)&&(confirm==null||!confirm.ask("Allow this installed plugin to perform the requested action?")))return "User refused the plugin action.";return manager.invokeTool(name,a,background);}
     if(name.equals("fetch_url"))return fetch(a.getString("url"));
     if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));
     if(name.equals("image_search"))return ImageSearch.search(a.getString("query"));
