@@ -32,7 +32,7 @@ Example manifest:
 
 The Search catalogue also queries the official MCP Registry and lists active servers that publish a public HTTPS `streamable-http` remote with a directly usable endpoint. Remotes requiring unresolved URL or header-variable templates are omitted until those configuration forms are supported. Selecting a result installs its endpoint metadata and discovers its tools with the MCP protocol. Chromium supports the stateless `2026-07-28` protocol and negotiates the `2025-11-25`, `2025-06-18` or `2025-03-26` initialize/session protocols when needed. Servers distributed only as local npm, Python, Docker or stdio packages are not launched on Android; they are not silently downloaded or executed.
 
-MCP tool schemas are cached locally and exposed to Groq as native function tools. Use Installed adapters to refresh the catalogue, update a server, bind one or more Vault credentials to the server's declared HTTP headers, enable/disable it, and remove it. The Vault stores only encrypted credentials; manifests store credential names, never secret values.
+MCP tool schemas are cached locally and exposed to Groq as native function tools. Use Installed adapters to refresh the catalogue, update a server, bind one or more Vault credentials to the server's declared HTTP headers, enable/disable it, and remove it. The Vault stores only encrypted credentials; manifests store credential names, never secret values. Tool schemas are normalized to the portable JSON Schema subset accepted by Groq function calling. For the stateless protocol, `x-mcp-header` parameters are routed into `Mcp-Param-*` headers with safe value encoding.
 
 Each MCP tool has its own permission:
 - **Confirm every use** — ask before each foreground invocation.
@@ -41,6 +41,7 @@ Each MCP tool has its own permission:
 - **Deny** — block invocation.
 
 MCP tools without a safe read-only annotation default to confirmation and cannot run in background research until the user explicitly grants eligible read access. A server's tool annotations and descriptions are untrusted metadata; Chromium still applies its own permission checks.
+Remote MCP tools which request interactive multi-round-trip elicitation or return asynchronous remote task IDs are not resumable yet. Chromium reports these cases explicitly rather than treating them as successful completions; use Chromium's own persistent task scheduler for long-running research.
 
 ## Credential binding
 
