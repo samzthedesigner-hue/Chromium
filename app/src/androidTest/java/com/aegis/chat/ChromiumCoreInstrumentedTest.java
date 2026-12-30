@@ -341,6 +341,14 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void mcpCredentialHeadersCannotOverrideTransportHeaders() {
+    assertTrue(McpClient.isSafeCredentialHeader("X-API-Key"));
+    assertTrue(McpClient.isSafeCredentialHeader("Authorization"));
+    assertFalse(McpClient.isSafeCredentialHeader("Mcp-Method"));
+    assertFalse(McpClient.isSafeCredentialHeader("MCP-Protocol-Version"));
+    assertFalse(McpClient.isSafeCredentialHeader("Content-Type"));
+  }
+
   @Test public void mcpCatalogueRejectsTooShortQueriesBeforeNetworkAccess() throws Exception {
     try {
       McpClient.discover("ab");
