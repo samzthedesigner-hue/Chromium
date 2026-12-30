@@ -9,7 +9,7 @@ import org.mozilla.javascript.ScriptableObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 
-/** Restricted JavaScript interpreter: no Java interop, filesystem, network or Android APIs. */
+/** Restricted local Python AST interpreter and JavaScript sandbox; neither exposes filesystem, network, Java or Android APIs. */
 public final class CodeInterpreter {
   private CodeInterpreter() {}
   public static String runPython(android.content.Context context,String source) throws Exception {
