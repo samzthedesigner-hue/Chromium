@@ -16,7 +16,10 @@ public class Tools {
     if(name.equals("list_files")){return names(store.files.listFiles());}
     if(name.equals("list_library")){return names(library.list());}
     if(name.equals("library_search"))return library.searchText(a.getString("query"),5000);
-    if(name.equals("ocr_file"))return OcrProcessor.extract(store.context,store.safe(store.library,a.getString("name")));\n    if(name.equals("schedule_task")){long hours=Math.max(0,Long.parseLong(a.optString("delay_hours","0")));JSONObject t=new TaskQueue(store.context,store).enqueue(a.getString("title"),a.getString("prompt"),System.currentTimeMillis()+hours*3600000L+5000,a.optString("cadence","once"));return "Task queued: "+t.toString();}\n    if(name.equals("list_tasks"))return new TaskQueue(store.context,store).list().toString(2);\n    if(name.equals("cancel_task"))return new TaskQueue(store.context,store).remove(a.getString("id"))?"Task removed.":"Task not found.";
+    if(name.equals("ocr_file"))return OcrProcessor.extract(store.context,store.safe(store.library,a.getString("name")));
+    if(name.equals("schedule_task")){long hours=Math.max(0,Long.parseLong(a.optString("delay_hours","0")));JSONObject t=new TaskQueue(store.context,store).enqueue(a.getString("title"),a.getString("prompt"),System.currentTimeMillis()+hours*3600000L+5000,a.optString("cadence","once"));return "Task queued: "+t.toString();}
+    if(name.equals("list_tasks"))return new TaskQueue(store.context,store).list().toString(2);
+    if(name.equals("cancel_task"))return new TaskQueue(store.context,store).remove(a.getString("id"))?"Task removed.":"Task not found.";
     if(name.startsWith("adapter_"))return new PluginManager(store.context,store).invokeTool(name,a);
     if(name.equals("fetch_url"))return fetch(a.getString("url"));
     if(name.equals("web_search"))return NativeResearch.search(a.getString("query"));
