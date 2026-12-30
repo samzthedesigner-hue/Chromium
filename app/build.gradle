@@ -26,6 +26,7 @@ chaquopy { defaultConfig { version = '3.11' } }
 dependencies {
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
     implementation 'com.google.android.gms:play-services-mlkit-image-labeling:17.0.9'
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
     testImplementation 'junit:junit:4.13.2'
     implementation 'org.mozilla:rhino:1.7.15'
     implementation 'androidx.core:core:1.15.0'
