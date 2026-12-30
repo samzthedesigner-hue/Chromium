@@ -28,6 +28,20 @@ Example manifest:
 }
 ```
 
+## Remote MCP servers
+
+The Search catalogue also queries the official MCP Registry and lists active servers that publish a public HTTPS `streamable-http` remote. Selecting a result installs its endpoint metadata and discovers its tools with the MCP protocol. Chromium supports the current stateless `2026-07-28` protocol and falls back to the `2025-11-25` initialize/session protocol when needed. Servers distributed only as local npm, Python, Docker or stdio packages are not launched on Android; they are not silently downloaded or executed.
+
+MCP tool schemas are cached locally and exposed to Groq as native function tools. Use Installed adapters to refresh the catalogue, update a server, bind one or more Vault credentials to the server's declared HTTP headers, enable/disable it, and remove it. The Vault stores only encrypted credentials; manifests store credential names, never secret values.
+
+Each MCP tool has its own permission:
+- **Confirm every use** — ask before each foreground invocation.
+- **Allow automatically** — permit foreground invocation without another confirmation.
+- **Read-only background access** — available only when the server marks the tool read-only and not destructive; this is the only MCP permission usable by scheduled research.
+- **Deny** — block invocation.
+
+MCP tools without a safe read-only annotation default to confirmation and cannot run in background research until the user explicitly grants eligible read access. A server's tool annotations and descriptions are untrusted metadata; Chromium still applies its own permission checks.
+
 ## Credential binding
 
 A manifest cannot choose or read a Vault entry. After installation, open Installed adapters, select the adapter, and choose **Bind / change Vault credential**. The adapter can be enabled/disabled or removed from the same screen. Newly enabled adapter actions become model tools on the next chat turn. The secret itself stays encrypted in Vault; the manifest stores only the selected credential's name. Never place API keys, passwords or tokens inside a manifest.
