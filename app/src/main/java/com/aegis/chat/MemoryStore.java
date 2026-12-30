@@ -100,7 +100,7 @@ public class MemoryStore {
   }
 
   private boolean isStopWord(String word){
-    return "the a an and or but if then else to of in on at by for from with as is are was were be been being it this that these those i me my we our you your he she they them their".contains(" "+word+" ");
+    return " the a an and or but if then else to of in on at by for from with as is are was were be been being it this that these those i me my we our you your he she they them their ".contains(" "+word+" ");
   }
 
   private String normalize(String text){
