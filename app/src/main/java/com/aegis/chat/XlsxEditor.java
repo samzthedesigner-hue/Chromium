@@ -1,0 +1,111 @@
+package com.aegis.chat;
+
+import android.content.Context;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+/** Edits existing XLSX cells while retaining all other OOXML parts, including embedded drawings/images. */
+public final class XlsxEditor {
+  private XlsxEditor(){}
+
+  public static File setCell(Context context,File source,String sheetName,String cellRef,String value,String valueType)throws Exception{
+    if(sheetName==null||sheetName.trim().isEmpty())throw new Exception("Provide a worksheet name.");
+    if(cellRef==null||!cellRef.matches("[A-Z]{1,3}[1-9][0-9]{0,6}"))throw new Exception("Cell must be an A1-style reference such as B4.");
+    if(value==null||value.length()>10000)throw new Exception("Cell value is limited to 10,000 characters.");
+    String type=valueType==null?"text":valueType.toLowerCase(java.util.Locale.US);
+    if(!type.equals("text")&&!type.equals("number")&&!type.equals("blank"))throw new Exception("Cell value_type must be text, number or blank.");
+    if("number".equals(type)){
+      double numeric=Double.parseDouble(value);
+      if(!Double.isFinite(numeric))throw new Exception("Numeric cell value must be finite.");
+    }
+    String sheetPath=resolveSheet(source,sheetName);
+    File output=File.createTempFile("chromium-xlsx-",".xlsx",context.getCacheDir());
+    boolean changed=false;
+    try(ZipInputStream input=new ZipInputStream(new FileInputStream(source));
+        ZipOutputStream zip=new ZipOutputStream(new FileOutputStream(output))){
+      ZipEntry entry;
+      while((entry=input.getNextEntry())!=null){
+        byte[] content=readEntry(input,50*1024*1024);
+        if(sheetPath.equals(entry.getName())){
+          String xml=new String(content,"UTF-8");
+          String updated=replaceCell(xml,cellRef,value,type);
+          content=updated.getBytes("UTF-8");changed=true;
+        }
+        ZipEntry copy=new ZipEntry(entry.getName());
+        if(entry.getTime()>=0)copy.setTime(entry.getTime());
+        zip.putNextEntry(copy);zip.write(content);zip.closeEntry();input.closeEntry();
+      }
+    }catch(Exception e){output.delete();throw e;}
+    if(!changed){output.delete();throw new Exception("Worksheet XML was not found in the XLSX package.");}
+    return output;
+  }
+
+  private static String resolveSheet(File file,String sheetName)throws Exception{
+    String workbook=zipText(file,"xl/workbook.xml",5*1024*1024);
+    String rels=zipText(file,"xl/_rels/workbook.xml.rels",5*1024*1024);
+    Matcher sheets=Pattern.compile("<sheet\\b([^>]*)/?>",Pattern.DOTALL).matcher(workbook);
+    String relationship=null;
+    while(sheets.find()){
+      String attrs=sheets.group(1);
+      if(sheetName.equals(xmlDecode(attribute(attrs,"name")))){relationship=attribute(attrs,"r:id");break;}
+    }
+    if(relationship==null)throw new Exception("Worksheet not found: "+sheetName);
+    Matcher links=Pattern.compile("<Relationship\\b([^>]*)/?>",Pattern.DOTALL).matcher(rels);
+    while(links.find()){
+      String attrs=links.group(1);
+      if(relationship.equals(attribute(attrs,"Id"))){
+        String target=xmlDecode(attribute(attrs,"Target"));
+        if(target.startsWith("/"))return target.substring(1);
+        if(target.startsWith("xl/"))return target;
+        return "xl/"+target;
+      }
+    }
+    throw new Exception("Worksheet relationship was not found.");
+  }
+
+  private static String replaceCell(String xml,String reference,String value,String type)throws Exception{
+    Pattern cells=Pattern.compile("<c\\b([^>]*?)(?:>(.*?)</c>|/>)",Pattern.DOTALL);
+    Matcher matcher=cells.matcher(xml);StringBuffer out=new StringBuffer();boolean found=false;
+    while(matcher.find()){
+      String attrs=matcher.group(1);
+      if(!reference.equals(attribute(attrs,"r"))){matcher.appendReplacement(out,Matcher.quoteReplacement(matcher.group()));continue;}
+      found=true;
+      String kept=attrs.replaceAll("\\s+t=[\\\"'][^\\\"']*[\\\"']","");
+      String replacement;
+      if("blank".equals(type))replacement="<c"+kept+"/>";
+      else if("number".equals(type))replacement="<c"+kept+" t=\"n\"><v>"+value+"</v></c>";
+      else replacement="<c"+kept+" t=\"inlineStr\"><is><t xml:space=\"preserve\">"+xmlEscape(value)+"</t></is></c>";
+      matcher.appendReplacement(out,Matcher.quoteReplacement(replacement));
+    }
+    matcher.appendTail(out);
+    if(!found)throw new Exception("Cell "+reference+" does not exist in this worksheet; create the cell in a spreadsheet editor first.");
+    return out.toString();
+  }
+
+  private static String zipText(File file,String target,int max)throws Exception{
+    try(ZipInputStream input=new ZipInputStream(new FileInputStream(file))){
+      ZipEntry entry;while((entry=input.getNextEntry())!=null)if(target.equals(entry.getName()))return new String(readEntry(input,max),"UTF-8");
+    }
+    throw new Exception("Required XLSX package part is missing: "+target);
+  }
+
+  private static byte[] readEntry(ZipInputStream input,int max)throws Exception{
+    ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[8192];int n,total=0;
+    while((n=input.read(buffer))!=-1){total+=n;if(total>max)throw new Exception("XLSX package part exceeds the 50 MB processing limit.");out.write(buffer,0,n);}
+    return out.toByteArray();
+  }
+
+  private static String attribute(String attrs,String name){
+    Matcher m=Pattern.compile("(?:^|\\s)"+Pattern.quote(name)+"=\"([^\"]*)\"").matcher(attrs);
+    return m.find()?m.group(1):"";
+  }
+  private static String xmlEscape(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");}
+  private static String xmlDecode(String s){return s.replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"").replace("&apos;","'");}
+}
