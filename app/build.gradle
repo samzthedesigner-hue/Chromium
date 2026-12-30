@@ -16,5 +16,5 @@ android {
     }
 }
 
-// Keep the base APK dependency-light. Optional integrations and voice packs are not
+dependencies { implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1' }\n\n// Keep the base APK dependency-light. Optional integrations and voice packs are not
 // bundled as large SDK/model dependencies; they are managed as separately installable adapters.

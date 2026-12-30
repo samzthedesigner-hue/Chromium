@@ -8,9 +8,9 @@ import java.util.*;
 /** Durable private storage. Library, memory, conversations and task state have separate roots. */
 public class Store {
   public static final String MEMORY = "memory.json";
-  public final File root, files, chats, library, memory, tasks, plugins, indexes;
+  public final android.content.Context context; public final File root, files, chats, library, memory, tasks, plugins, indexes;
   public Store(Context c) {
-    root = new File(c.getFilesDir(), "chromium");
+    context=c.getApplicationContext(); root = new File(c.getFilesDir(), "chromium");
     files = dir("workspace"); chats = dir("chats"); library = dir("library");
     memory = dir("memory"); tasks = dir("tasks"); plugins = dir("plugins"); indexes = dir("indexes");
   }
