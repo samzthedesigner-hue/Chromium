@@ -10,11 +10,17 @@ android {
         versionCode 3
         versionName '3.0.0'
     }
-    buildTypes {\n        debug { minifyEnabled false }\n        release { minifyEnabled false; signingConfig signingConfigs.debug }\n    }\n    compileOptions {
+    buildTypes {
+        debug { minifyEnabled false }
+        release { minifyEnabled false; signingConfig signingConfigs.debug }
+    }
+    compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
 }
 
-dependencies { implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1' }\n\n// Keep the base APK dependency-light. Optional integrations and voice packs are not
+dependencies { implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1' }
+
+// Keep the base APK dependency-light. Optional integrations and voice packs are not
 // bundled as large SDK/model dependencies; they are managed as separately installable adapters.
