@@ -221,7 +221,7 @@ public class PluginManager {
         JSONObject action=actions.getJSONObject(j);if(!actionName.equals(action.optString("name")))continue;
         JSONObject permissions=manifest.optJSONObject("permissions");
         if(permissions!=null&&permissions.has(actionName))return permissions.optString(actionName);
-        return "GET".equalsIgnoreCase(action.optString("method","GET"))?"read":"confirm";
+        return "confirm";
       }
     }
     return "deny";
