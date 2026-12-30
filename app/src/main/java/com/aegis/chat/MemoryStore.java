@@ -56,14 +56,15 @@ public class MemoryStore {
       int overlap=0;for(String term:terms)if(words.contains(term))overlap++;
       long age=Math.max(0,System.currentTimeMillis()-item.optLong("lastSeen",item.optLong("created")));
       double recency=1.0/(1.0+age/86400000.0);
-      double score=terms.isEmpty()?recency:overlap*4.0+recency+(overlap==0?-0.5:0);
+      if(!terms.isEmpty()&&overlap==0)continue;
+      double score=terms.isEmpty()?recency:overlap*4.0+recency;
       item.put("_score",score);ranked.add(item);
     }
     Collections.sort(ranked,(a,b)->Double.compare(b.optDouble("_score"),a.optDouble("_score")));
     StringBuilder out=new StringBuilder();int included=0;
     for(JSONObject item:ranked){
       if(included>=40)break;String fact=item.optString("fact");
-      if(!terms.isEmpty()&&item.optDouble("_score")<0.5)continue;
+      
       if(out.length()+fact.length()+3>maxChars)continue;
       out.append("- ").append(fact).append('\n');included++;
     }
