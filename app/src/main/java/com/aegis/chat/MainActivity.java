@@ -137,6 +137,30 @@ public class MainActivity extends Activity {
     }).setNegativeButton("Close",null).show();
   }catch(Exception e){status.setText("Could not load adapter permissions: "+e.getMessage());}
  }
+
+ private void manageAdapterActionPermissions(String id){
+  try{
+    JSONObject manifest=new JSONObject(Store.read(store.safe(store.plugins,id+".json")));
+    JSONArray actions=manifest.optJSONArray("actions");if(actions==null||actions.length()==0){status.setText("This adapter has no actions.");return;}
+    PluginManager manager=new PluginManager(this,store);
+    String[] rows=new String[actions.length()];
+    for(int i=0;i<actions.length();i++){
+      JSONObject action=actions.getJSONObject(i);
+      String function="adapter_"+id+"_"+action.optString("name");
+      rows[i]=action.optString("name")+" · "+action.optString("method","GET")+" · "+manager.permissionForAction(function);
+    }
+    new AlertDialog.Builder(this).setTitle("Adapter action permissions").setItems(rows,(d,index)->{
+      JSONObject action=actions.optJSONObject(index);if(action==null)return;
+      String actionName=action.optString("name");
+      new AlertDialog.Builder(this).setTitle(actionName).setItems(new String[]{"Confirm every use","Allow automatically","Read-only background access","Deny"},(x,choice)->{
+        String permission=choice==0?"confirm":choice==1?"allow":choice==2?"read":"deny";
+        try{manager.setActionPermission(id,actionName,permission);status.setText("Permission updated for "+actionName+".");}
+        catch(Exception e){status.setText("Permission change rejected: "+e.getMessage());}
+      }).setNegativeButton("Cancel",null).show();
+    }).setNegativeButton("Close",null).show();
+  }catch(Exception e){status.setText("Could not load adapter permissions: "+e.getMessage());}
+ }
+
  private void manageMcpToolPermissions(String id){
   try{
     JSONObject manifest=new JSONObject(Store.read(store.safe(store.plugins,id+".json")));
