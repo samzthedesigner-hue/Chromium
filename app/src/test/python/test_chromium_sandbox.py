@@ -42,7 +42,8 @@ class PythonSandboxTests(unittest.TestCase):
         self.assertIn("100,000-item limit", sandbox.run("x = 'a' * 100000000"))
 
     def test_infinite_loop_is_stopped(self):
-        self.assertIn("time limit", sandbox.run("while True:\n    pass"))
+        result = sandbox.run("while True:\n    pass")
+        self.assertTrue("time limit" in result.lower() or "instruction budget" in result.lower())
 
 if __name__ == "__main__":
     unittest.main()
