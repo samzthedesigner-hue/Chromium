@@ -59,7 +59,7 @@ public class Agent {
       JSONObject first = msgs.optJSONObject(0);
       if (first != null && "system".equals(first.optString("role")))
         msgs.put(0,new JSONObject().put("role","system").put("content",systemMessage));
-      else msgs.put(0,new JSONObject().put("role","system").put("content",system(p,s)));
+      else msgs.put(0,new JSONObject().put("role","system").put("content",systemMessage));
     } else {
       msgs = new JSONArray().put(new JSONObject().put("role","system").put("content",system(p,s)));
       for (int i=Math.max(0,history.length()-12);i<history.length();i++) msgs.put(history.get(i));
