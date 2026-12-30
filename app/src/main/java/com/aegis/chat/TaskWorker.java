@@ -61,7 +61,7 @@ public final class TaskWorker extends Worker {
       Agent agent=new Agent();
       activeAgent=agent;
       activeTaskId=id;
-      queue.update(id,"running","Executing");
+      if(!queue.markRunning(id)){activeAgent=null;activeTaskId=null;return Result.success();}
       if(isStopped()||stopHandled)return Result.success();
       notifyProgress("Working: "+task.optString("title"));
       SharedPreferencesProvider preferences=new SharedPreferencesProvider(getApplicationContext());
