@@ -43,6 +43,20 @@ public class ChromiumCoreInstrumentedTest {
     }
   }
 
+  @Test public void bundledOfflineVoiceProducesPlayableWav() throws Exception {
+    Context context=ApplicationProvider.getApplicationContext();
+    OfflineVoice voice=new OfflineVoice(context);
+    File wav=null;
+    try {
+      wav=voice.synthesize("Hello Boss.");
+      assertNotNull(wav);
+      assertTrue(wav.length()>44);
+    } finally {
+      if(wav!=null)wav.delete();
+      voice.release();
+    }
+  }
+
   @Test public void pdfRotationPreservesPageAndWritesNewCopy() throws Exception {
     Context context=ApplicationProvider.getApplicationContext();
     PDFBoxResourceLoader.init(context);
