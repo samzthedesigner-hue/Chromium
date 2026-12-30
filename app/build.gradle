@@ -21,7 +21,8 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'\n    implementation 'com.google.android.gms:play-services-mlkit-image-labeling:17.0.9'
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.1'
+    implementation 'com.google.android.gms:play-services-mlkit-image-labeling:17.0.9'
     testImplementation 'junit:junit:4.13.2'
 }
 
