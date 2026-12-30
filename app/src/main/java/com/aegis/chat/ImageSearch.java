@@ -63,7 +63,7 @@ public final class ImageSearch {
       String source=sourcePage==null?"":sourcePage.trim();
       String licence=license==null?"":license.trim();
       if(source.isEmpty()||!source.startsWith("https://commons.wikimedia.org/"))throw new Exception("A valid Wikimedia Commons source page is required for attribution.");
-      if(licence.isEmpty())throw new Exception("A licence label is required before importing an image.");
+      if(licence.isEmpty()||"Check source page".equalsIgnoreCase(licence))throw new Exception("A verified licence label is required before importing an image.");
       String attribution="Title: "+title+"\nSource: "+source+"\nLicense: "+licence+"\nArtist: "+(artist==null?"":artist)+"\nImported: "+System.currentTimeMillis()+"\n";
       library.importFile(name+".attribution.txt",new ByteArrayInputStream(attribution.getBytes("UTF-8")),"text/plain");
       return "Saved "+name+" and its attribution record to Chromium Library.";
