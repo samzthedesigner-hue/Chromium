@@ -1,6 +1,6 @@
 package com.aegis.chat;
 import android.content.Context;import org.json.*;import java.io.File;import java.util.UUID;
-/** Persistent queue; enqueue persists first, then schedules via Android alarms. */
+/** Persistent queue; enqueue persists first, then schedules unique WorkManager requests. */
 public class TaskQueue{
  private final Store store;private final Context context;
  public TaskQueue(Context c,Store s){this(c,s,true);}
@@ -10,7 +10,7 @@ public class TaskQueue{
  public synchronized JSONArray list()throws Exception{JSONArray a=new JSONArray();File[] fs=store.tasks.listFiles();if(fs!=null)for(File f:fs)if(f.isFile()&&f.getName().endsWith(".json"))try{a.put(new JSONObject(Store.read(f)));}catch(Exception ignored){}return a;}
  public synchronized boolean remove(String id)throws Exception{File f=store.safe(store.tasks,id+".json");if(f.exists())try{JSONObject t=new JSONObject(Store.read(f)).put("state","cancelled").put("updated",System.currentTimeMillis()).put("detail","Cancelled by user");Store.write(f,t.toString(),false);}catch(Exception ignored){}new TaskScheduler(context).cancel(id);return !f.exists()||f.delete();}
  public synchronized void defer(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return;JSONObject t=new JSONObject(Store.read(f)).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).scheduleContinuation(id,runAt);}
- public synchronized int deferRetry(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return 0;JSONObject t=new JSONObject(Store.read(f));int attempts=t.optInt("attempts",0)+1;t.put("attempts",attempts).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).schedule(id,runAt);return attempts;}
+ public synchronized int deferRetry(String id,String detail,long runAt)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return 0;JSONObject t=new JSONObject(Store.read(f));int attempts=t.optInt("attempts",0)+1;t.put("attempts",attempts).put("state","retry").put("runAt",runAt).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);Store.write(f,t.toString(),false);new TaskScheduler(context).scheduleContinuation(id,runAt);return attempts;}
  public synchronized void checkpoint(String id,JSONArray messages)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return;JSONObject t=new JSONObject(Store.read(f)).put("messages",messages).put("updated",System.currentTimeMillis());Store.write(f,t.toString(),false);}
  public synchronized void update(String id,String state,String detail)throws Exception{File f=store.safe(store.tasks,id+".json");if(!f.exists())return;JSONObject t=new JSONObject(Store.read(f)).put("state",state).put("updated",System.currentTimeMillis()).put("detail",detail==null?"":detail);if("completed".equals(state))t.remove("messages");Store.write(f,t.toString(),false);if("completed".equals(state)||"cancelled".equals(state))new TaskScheduler(context).cancel(id);}
 }
