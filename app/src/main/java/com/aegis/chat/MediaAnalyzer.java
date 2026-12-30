@@ -23,7 +23,8 @@ public final class MediaAnalyzer {
     if(n.endsWith(".pdf")) return OcrProcessor.extract(c,f);
     if(isAudio(n)) return "Audio transcription (Android on-device):\n"+AudioTranscriber.transcribe(c,f);
     if(isVideo(n)) return video(c,f);
-    BitmapFactory.Options o=new BitmapFactory.Options(); o.inSampleSize=2;
+    BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;BitmapFactory.decodeFile(f.getAbsolutePath(),bounds);
+    BitmapFactory.Options o=new BitmapFactory.Options();int sample=1;while(Math.max(bounds.outWidth/sample,bounds.outHeight/sample)>1600)sample*=2;o.inSampleSize=sample;
     Bitmap b=BitmapFactory.decodeFile(f.getAbsolutePath(),o);
     if(b==null) throw new Exception("Unsupported media file");
     try { return "Image labels: "+labels(b)+"\nVisible text: "+OcrProcessor.extract(c,f); }
@@ -39,13 +40,15 @@ public final class MediaAnalyzer {
   }
 
   private static String labels(Bitmap b)throws Exception {
+    Bitmap input=b;boolean scaled=false;
+    if(Math.max(b.getWidth(),b.getHeight())>1600){float ratio=1600f/Math.max(b.getWidth(),b.getHeight());input=Bitmap.createScaledBitmap(b,Math.max(1,Math.round(b.getWidth()*ratio)),Math.max(1,Math.round(b.getHeight()*ratio)),true);scaled=input!=b;}
     ImageLabeler l=ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS);
     try {
-      java.util.List<ImageLabel> a=Tasks.await(l.process(InputImage.fromBitmap(b,0)));
+      java.util.List<ImageLabel> a=Tasks.await(l.process(InputImage.fromBitmap(input,0)));
       StringBuilder s=new StringBuilder();
       for(ImageLabel x:a){if(s.length()>0)s.append(", ");s.append(x.getText()).append(" (").append(Math.round(x.getConfidence()*100)).append("%)");}
       return s.length()==0?"No confident labels":s.toString();
-    } finally { l.close(); }
+    } finally { l.close();if(scaled)input.recycle(); }
   }
 
   private static String video(Context c,File f)throws Exception {
