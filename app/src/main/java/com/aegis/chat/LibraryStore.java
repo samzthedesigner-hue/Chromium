@@ -8,7 +8,34 @@ public class LibraryStore{
  public synchronized boolean delete(String name)throws Exception{File f=store.safe(store.library,name);for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt",".attribution.txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())idx.delete();}return !f.exists()||f.delete();}
  public synchronized boolean rename(String oldName,String newName)throws Exception{File a=store.safe(store.library,oldName),b=store.safe(store.library,newName);if(!a.exists()||b.exists())return false;if(!a.renameTo(b))return false;for(String suffix:new String[]{".json",".txt",".analysis.txt",".ocr.txt"}){File x=store.safe(store.indexes,oldName+suffix),y=store.safe(store.indexes,newName+suffix);if(x.exists())x.renameTo(y);}File meta=store.safe(store.indexes,newName+".json");if(meta.exists()){JSONObject m=new JSONObject(Store.read(meta)).put("name",newName).put("modified",System.currentTimeMillis());Store.write(meta,m.toString(),false);}return true;}
  public synchronized String readText(String name)throws Exception{File idx=store.safe(store.indexes,name+".txt");if(idx.exists())return Store.read(idx);File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;}
- public synchronized String searchText(String query,int limit)throws Exception{String q=query.toLowerCase();StringBuilder out=new StringBuilder();for(File f:list()){if(!f.isFile())continue;String n=f.getName().toLowerCase();if(n.contains(q)){out.append(f.getName()).append('\n');continue;}for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){File idx=store.safe(store.indexes,f.getName()+suffix);if(idx.exists()){String body=Store.read(idx),lower=body.toLowerCase();int at=lower.indexOf(q);if(at>=0){out.append(f.getName()).append(": ").append(body.substring(Math.max(0,at-120),Math.min(body.length(),at+400))).append('\n');break;}}}if(out.length()>limit)break;}return out.length()==0?"No indexed matches.":out.toString();}
+ public synchronized String searchText(String query,int limit)throws Exception{
+  if(query==null||query.trim().isEmpty())return "Enter search terms.";
+  java.util.LinkedHashSet<String> terms=new java.util.LinkedHashSet<>();
+  for(String term:query.toLowerCase(java.util.Locale.US).split("[^a-z0-9]+"))if(term.length()>1)terms.add(term);
+  java.util.ArrayList<JSONObject> results=new java.util.ArrayList<>();
+  for(File file:list()){
+    if(!file.isFile())continue;
+    String name=file.getName(),lowerName=name.toLowerCase(java.util.Locale.US),body="";
+    for(String suffix:new String[]{".txt",".ocr.txt",".analysis.txt"}){
+      File index=store.safe(store.indexes,name+suffix);
+      if(index.exists()){body=Store.read(index);if(!body.isEmpty())break;}
+    }
+    String lower=body.toLowerCase(java.util.Locale.US);int score=0,first=-1;
+    for(String term:terms){
+      if(lowerName.contains(term))score+=5;
+      int at=lower.indexOf(term);if(at>=0){if(first<0)first=at;int count=0,pos=at;while(pos>=0&&count<10){score++;count++;pos=lower.indexOf(term,pos+term.length());}}
+    }
+    if(score==0)continue;
+    long age=Math.max(0,System.currentTimeMillis()-file.lastModified());
+    score+=(int)Math.max(0,5-age/86400000L);
+    String snippet=body.isEmpty()?"Filename match":first<0?"Filename match":body.substring(Math.max(0,first-100),Math.min(body.length(),first+350)).replaceAll("\\\\s+"," ");
+    results.add(new JSONObject().put("name",name).put("score",score).put("snippet",snippet));
+  }
+  java.util.Collections.sort(results,(a,b)->Integer.compare(b.optInt("score"),a.optInt("score")));
+  StringBuilder out=new StringBuilder();
+  for(JSONObject item:results){String line=item.optString("name")+": "+item.optString("snippet")+"\\n";if(out.length()+line.length()>limit)break;out.append(line);}
+  return out.length()==0?"No indexed matches.":out.toString();
+ }
  public synchronized JSONArray duplicateGroups()throws Exception{
   java.util.LinkedHashMap<String,java.util.ArrayList<String>> groups=new java.util.LinkedHashMap<>();
   File[] files=store.indexes.listFiles();
