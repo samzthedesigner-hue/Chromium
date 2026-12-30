@@ -359,4 +359,30 @@ public class ChromiumCoreInstrumentedTest {
       assertTrue(expected.getMessage().contains("three characters"));
     }
   }
+
+  @Test public void remoteJsonSchemasAreNormalizedForGroqFunctionTools() throws Exception {
+    org.json.JSONObject properties=new org.json.JSONObject()
+      .put("filter",new org.json.JSONObject().put("oneOf",new org.json.JSONArray()
+        .put(new org.json.JSONObject().put("type","string"))
+        .put(new org.json.JSONObject().put("type","number"))))
+      .put("items",new org.json.JSONObject().put("type","array")
+        .put("items",new org.json.JSONObject().put("type","object")
+          .put("properties",new org.json.JSONObject().put("id",new org.json.JSONObject().put("type","integer")))
+          .put("required",new org.json.JSONArray().put("id").put("missing"))));
+    org.json.JSONObject source=new org.json.JSONObject().put("type","object")
+      .put("properties",properties).put("required",new org.json.JSONArray().put("filter").put("unknown"))
+      .put("additionalProperties",true);
+    org.json.JSONObject normalized=McpClient.modelSchema(source);
+    assertEquals("object",normalized.optString("type"));
+    assertFalse(normalized.optBoolean("additionalProperties",true));
+    assertEquals(1,normalized.optJSONArray("required").length());
+    org.json.JSONObject normalizedProperties=normalized.getJSONObject("properties");
+    assertEquals("string",normalizedProperties.getJSONObject("filter").optString("type"));
+    org.json.JSONObject nested=normalizedProperties.getJSONObject("items").getJSONObject("items");
+    assertEquals("object",nested.optString("type"));
+    assertFalse(nested.optBoolean("additionalProperties",true));
+    assertEquals(1,nested.optJSONArray("required").length());
+    assertFalse(normalizedProperties.getJSONObject("filter").has("oneOf"));
+  }
+
 }
