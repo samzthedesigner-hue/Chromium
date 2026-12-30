@@ -19,6 +19,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    packagingOptions { jniLibs { pickFirsts += ['**/libc++_shared.so'] } }
 }
 
 chaquopy { defaultConfig { version = '3.11' } }
@@ -34,5 +35,4 @@ dependencies {
     implementation 'androidx.core:core:1.15.0'
 }
 
-// Keep the base APK dependency-light. Optional integrations and voice packs are not
-// bundled as large SDK/model dependencies; they are managed as separately installable adapters.
+// Generic service adapters remain declarative. The offline speech model is supplied by CI.
