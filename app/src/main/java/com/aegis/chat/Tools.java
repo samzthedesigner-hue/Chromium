@@ -124,7 +124,7 @@ public class Tools {
           java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("(<w:t(?:\\\\s+[^>]*)?>)(.*?)(</w:t>)",java.util.regex.Pattern.DOTALL);
           java.util.regex.Matcher matcher=pattern.matcher(xml);StringBuffer changed=new StringBuffer();
           while(matcher.find()){
-            String decoded=matcher.group(2).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\\\"").replace("&apos;","'");
+            String decoded=matcher.group(2).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">").replace("&quot;","\"").replace("&apos;","'");
             int occurrences=0,at=0;while((at=decoded.indexOf(find,at))>=0){occurrences++;at+=find.length();}
             if(occurrences>0){count[0]+=occurrences;String updated=xmlEscape(decoded.replace(find,replacement));matcher.appendReplacement(changed,java.util.regex.Matcher.quoteReplacement(matcher.group(1)+updated+matcher.group(3)));}
             else matcher.appendReplacement(changed,java.util.regex.Matcher.quoteReplacement(matcher.group()));
