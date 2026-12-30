@@ -30,6 +30,7 @@ public class TaskService extends Service {
       else if(!running) { stopForeground(true);stopSelf(); }
       return START_NOT_STICKY;
     }
+    if(running){String recoveryId=intent==null?null:intent.getStringExtra("task_id");if(recoveryId!=null)new TaskScheduler(this).schedule(recoveryId,System.currentTimeMillis()+300000L);}
     if(!running) {
       running=true;
       String requested=intent==null?null:intent.getStringExtra("task_id");
