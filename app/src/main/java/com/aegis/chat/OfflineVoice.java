@@ -56,27 +56,26 @@ public final class OfflineVoice {
       for(String chunk:chunks){
         PiperPhonemizeResult phonemes=PiperPhonemizeKt.piperPhonemizeText(chunk,tts.getLang()==null||tts.getLang().isEmpty()?"en-gb":tts.getLang());
         if(phonemes==null)throw new Exception("Could not phonemize a response segment.");
-        int[][] codes;
+        ArrayList<int[]> nonEmpty=new ArrayList<>();
         try{
-          ArrayList<int[]> nonEmpty=new ArrayList<>();
           for(int i=0;i<phonemes.getNumSentences();i++){int[] row=phonemes.getPhonemes(i);if(row!=null&&row.length>0)nonEmpty.add(row);}
-          if(nonEmpty.isEmpty())continue;
-          codes=nonEmpty.toArray(new int[0][]);
         }finally{phonemes.close();}
-        GenerationConfig generation=new GenerationConfig();
-        generation.setSid(0);
-        generation.setSpeed(1.0f);
-        generation.setSilenceScale(0.2f);
-        generation.setPhonemeCodepoints(codes);
-        GeneratedAudio audio=tts.generateWithConfigAndCallback("",generation,samples->1);
-        if(audio==null||audio.getSamples()==null||audio.getSamples().length==0)throw new Exception("The offline voice generated no audio.");
-        if(sampleRate<0)sampleRate=audio.getSampleRate();
-        if(sampleRate!=audio.getSampleRate())throw new Exception("Offline voice sample rate changed between segments.");
-        float[] samples=audio.getSamples();
-        ByteBuffer pcm=ByteBuffer.allocate(samples.length*2).order(ByteOrder.LITTLE_ENDIAN);
-        for(float sample:samples){float clipped=Math.max(-1f,Math.min(1f,sample));pcm.putShort((short)Math.round(clipped*32767f));}
-        byte[] bytes=pcm.array();wav.write(bytes);dataBytes+=bytes.length;
-        if(dataBytes>1500000000L)throw new Exception("Generated speech is too long for a standard WAV file.");
+        for(int[] sentence:nonEmpty){
+          GenerationConfig generation=new GenerationConfig();
+          generation.setSid(0);
+          generation.setSpeed(1.0f);
+          generation.setSilenceScale(0.2f);
+          generation.setPhonemeCodepoints(new int[][]{sentence});
+          GeneratedAudio audio=tts.generateWithConfigAndCallback("",generation,samples->1);
+          if(audio==null||audio.getSamples()==null||audio.getSamples().length==0)throw new Exception("The offline voice generated no audio for a sentence.");
+          if(sampleRate<0)sampleRate=audio.getSampleRate();
+          if(sampleRate!=audio.getSampleRate())throw new Exception("Offline voice sample rate changed between sentences.");
+          float[] samples=audio.getSamples();
+          ByteBuffer pcm=ByteBuffer.allocate(samples.length*2).order(ByteOrder.LITTLE_ENDIAN);
+          for(float sample:samples){float clipped=Math.max(-1f,Math.min(1f,sample));pcm.putShort((short)Math.round(clipped*32767f));}
+          byte[] bytes=pcm.array();wav.write(bytes);dataBytes+=bytes.length;
+          if(dataBytes>1500000000L)throw new Exception("Generated speech is too long for a standard WAV file.");
+        }
       }
       if(sampleRate<1||dataBytes==0)throw new Exception("No speech audio was generated.");
       wav.seek(0);wav.write(wavHeader(sampleRate,dataBytes));wav.getFD().sync();
