@@ -146,7 +146,7 @@ private String xlsx(File f)throws Exception{
     while(cell.find()){
       String attrs=cell.group(1),body=cell.group(2);
       Matcher value=Pattern.compile("<v[^>]*>(.*?)</v>",Pattern.DOTALL).matcher(body);
-      if(value.find()){String v=value.group(1);if(attrs.matches("(?s).*\\bt=\\"s\\".*")){try{v=shared.get(Integer.parseInt(v));}catch(Exception ignored){}}out.append(decodeXml(v)).append(' ');}
+      if(value.find()){String v=value.group(1);if(attrs.contains("t=\"s\"")){try{v=shared.get(Integer.parseInt(v));}catch(Exception ignored){}}out.append(decodeXml(v)).append(' ');}
       Matcher inline=Pattern.compile("<t[^>]*>(.*?)</t>",Pattern.DOTALL).matcher(body);while(inline.find())out.append(decodeXml(inline.group(1))).append(' ');
     }
     if(out.length()>1000000)break;
