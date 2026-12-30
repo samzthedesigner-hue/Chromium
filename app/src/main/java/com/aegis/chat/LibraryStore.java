@@ -1,25 +1,15 @@
 package com.aegis.chat;
-
-import org.json.*;
-import java.io.*;
-import java.security.MessageDigest;
-
-/** User-owned reusable Library with metadata and content index, separate from chats/workspace. */
-public class LibraryStore {
-  private final Store store;
-  public LibraryStore(Store s){store=s;}
-  public synchronized JSONObject importFile(String name,InputStream input,String mime)throws Exception{
-    File target=store.safe(store.library,name); File tmp=new File(target.getParentFile(),target.getName()+".part");
-    MessageDigest md=MessageDigest.getInstance("SHA-256"); long size=0;
-    try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}}
-    if(target.exists())target.delete();if(!tmp.renameTo(target))throw new IOException("Could not commit Library file");
-    JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hex(md.digest())).put("modified",System.currentTimeMillis());
-    Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);return meta;
-  }
-  public synchronized File[] list(){File[] f=store.library.listFiles();return f==null?new File[0]:f;}
-  public synchronized boolean delete(String name)throws Exception{File f=store.safe(store.library,name);File idx=store.safe(store.indexes,name+".json");if(idx.exists())idx.delete();return !f.exists()||f.delete();}
-  public synchronized String searchText(String query,int limit)throws Exception{
-    String q=query.toLowerCase();StringBuilder out=new StringBuilder();for(File f:list()){if(!f.isFile())continue;String n=f.getName().toLowerCase();if(n.contains(q)){out.append(f.getName()).append('\n');continue;}if(f.length()<=1_000_000 && (f.getName().endsWith(".txt")||f.getName().endsWith(".md"))){String body=Store.read(f);if(body.toLowerCase().contains(q))out.append(f.getName()).append(": ").append(body.substring(Math.max(0,body.toLowerCase().indexOf(q)-100),Math.min(body.length(),body.toLowerCase().indexOf(q)+300))).append('\n');}if(out.length()>limit)break;}return out.toString();
-  }
-  private static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte x:b)s.append(String.format("%02x",x));return s.toString();}
+import org.json.*;import java.io.*;import java.security.MessageDigest;import java.util.zip.*;import java.util.regex.*;
+/** Reusable private Library with durable metadata, checksums and extracted-text index. */
+public class LibraryStore{
+ private final Store store;public LibraryStore(Store s){store=s;}
+ public synchronized JSONObject importFile(String name,InputStream input,String mime)throws Exception{File target=store.safe(store.library,name),tmp=new File(target.getParentFile(),target.getName()+".part");MessageDigest md=MessageDigest.getInstance("SHA-256");long size=0;try(InputStream in=input;OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){out.write(b,0,n);md.update(b,0,n);size+=n;}}if(target.exists())target.delete();if(!tmp.renameTo(target))throw new IOException("Could not commit Library file");String hash=hex(md.digest());JSONObject meta=new JSONObject().put("name",target.getName()).put("mime",mime==null?"application/octet-stream":mime).put("bytes",size).put("sha256",hash).put("modified",System.currentTimeMillis());Store.write(store.safe(store.indexes,target.getName()+".json"),meta.toString(),false);String text=extractIndex(target);if(text!=null)Store.write(store.safe(store.indexes,target.getName()+".txt"),text,false);return meta;}
+ public synchronized File[] list(){File[] f=store.library.listFiles();return f==null?new File[0]:f;}
+ public synchronized boolean delete(String name)throws Exception{File f=store.safe(store.library,name);for(String suffix:new String[]{".json",".txt"}){File idx=store.safe(store.indexes,name+suffix);if(idx.exists())idx.delete();}return !f.exists()||f.delete();}
+ public synchronized boolean rename(String oldName,String newName)throws Exception{File a=store.safe(store.library,oldName),b=store.safe(store.library,newName);if(!a.exists()||b.exists())return false;if(!a.renameTo(b))return false;for(String suffix:new String[]{".json",".txt"}){File x=store.safe(store.indexes,oldName+suffix),y=store.safe(store.indexes,newName+suffix);if(x.exists())x.renameTo(y);}File meta=store.safe(store.indexes,newName+".json");if(meta.exists()){JSONObject m=new JSONObject(Store.read(meta)).put("name",newName).put("modified",System.currentTimeMillis());Store.write(meta,m.toString(),false);}return true;}
+ public synchronized String readText(String name)throws Exception{File idx=store.safe(store.indexes,name+".txt");if(idx.exists())return Store.read(idx);File f=store.safe(store.library,name);String text=extractIndex(f);return text==null?"No text preview available.":text;}
+ public synchronized String searchText(String query,int limit)throws Exception{String q=query.toLowerCase();StringBuilder out=new StringBuilder();for(File f:list()){if(!f.isFile())continue;String n=f.getName().toLowerCase();if(n.contains(q)){out.append(f.getName()).append('\n');continue;}File idx=store.safe(store.indexes,f.getName()+".txt");if(idx.exists()){String body=Store.read(idx),lower=body.toLowerCase();int at=lower.indexOf(q);if(at>=0)out.append(f.getName()).append(": ").append(body.substring(Math.max(0,at-120),Math.min(body.length(),at+400))).append('\n');}if(out.length()>limit)break;}return out.length()==0?"No indexed matches.":out.toString();}
+ private String extractIndex(File f)throws Exception{String n=f.getName().toLowerCase();if(n.endsWith(".txt")||n.endsWith(".md")||n.endsWith(".csv")||n.endsWith(".json")||n.endsWith(".xml")||n.endsWith(".html")||n.endsWith(".htm")){String x=Store.read(f);if(n.endsWith(".html")||n.endsWith(".htm"))x=x.replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>"," ").replaceAll("(?is)<[^>]+>"," ");return x.replaceAll("\\s+"," ").trim();}if(n.endsWith(".docx"))return docx(f);return null;}
+ private String docx(File f)throws Exception{StringBuilder out=new StringBuilder();try(ZipInputStream z=new ZipInputStream(new FileInputStream(f))){ZipEntry e;while((e=z.getNextEntry())!=null){if("word/document.xml".equals(e.getName())){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] x=new byte[4096];int n;while((n=z.read(x))!=-1)b.write(x,0,n);String xml=b.toString("UTF-8");Matcher m=Pattern.compile("<w:t[^>]*>(.*?)</w:t>",Pattern.DOTALL).matcher(xml);while(m.find())out.append(m.group(1).replace("&amp;","&").replace("&lt;","<").replace("&gt;",">")).append(' ');break;}}}return out.toString().trim();}
+ private static String hex(byte[] b){StringBuilder s=new StringBuilder();for(byte x:b)s.append(String.format("%02x",x));return s.toString();}
 }
