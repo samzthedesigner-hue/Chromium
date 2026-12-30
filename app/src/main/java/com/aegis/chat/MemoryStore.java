@@ -43,7 +43,7 @@ public class MemoryStore {
   }
 
   public synchronized JSONArray list()throws Exception{
-    File file=data();return file.exists()?new JSONObject(Store.read(file)).optJSONArray("facts"):new JSONArray();
+    File file=data();if(!file.exists())return new JSONArray();JSONArray facts=new JSONObject(Store.read(file)).optJSONArray("facts");return facts==null?new JSONArray():facts;
   }
 
   /** Lexical relevance + recency ranking; no cloud embeddings or separate vector service. */
