@@ -26,7 +26,7 @@ public final class TaskScheduler {
     long delay=Math.max(0L,at-System.currentTimeMillis());
     Data input=new Data.Builder().putString("task_id",id).build();
     OneTimeWorkRequest request=new OneTimeWorkRequest.Builder(TaskWorker.class)
-      .setInputData(input).setInitialDelay(delay,TimeUnit.MILLISECONDS).addTag(TAG).build();
+      .setInputData(input).setInitialDelay(delay,TimeUnit.MILLISECONDS).addTag(TAG).addTag("chromium_task_id_"+id).build();
     WorkManager.getInstance(context).enqueueUniqueWork(unique(id),policy,request);
   }
 
@@ -44,8 +44,9 @@ public final class TaskScheduler {
       for(WorkInfo info:infos){
         WorkInfo.State state=info.getState();
         if(state==WorkInfo.State.ENQUEUED||state==WorkInfo.State.RUNNING||state==WorkInfo.State.BLOCKED){
-          String id=info.getInputData().getString("task_id");
-          if(id!=null&&!id.isEmpty())ids.add(id);
+          for(String tag:info.getTags())if(tag.startsWith("chromium_task_id_")){
+            String id=tag.substring("chromium_task_id_".length());if(!id.isEmpty())ids.add(id);
+          }
         }
       }
     }catch(Exception ignored){}
