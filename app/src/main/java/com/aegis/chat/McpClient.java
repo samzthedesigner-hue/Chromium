@@ -237,7 +237,7 @@ public final class McpClient {
       if(!session.protocol.isEmpty())connection.setRequestProperty("MCP-Protocol-Version",session.protocol);
       if(!session.id.isEmpty())connection.setRequestProperty("Mcp-Session-Id",session.id);
       if(credentials!=null)for(java.util.Map.Entry<String,String> entry:credentials.entrySet()){
-        if(!isSafeCredentialHeader(entry.getKey())||entry.getValue()==null||entry.getValue().contains("\\r")||entry.getValue().contains("\\n"))
+        if(!isSafeCredentialHeader(entry.getKey())||entry.getValue()==null||entry.getValue().length()>8192||entry.getValue().indexOf('\r')>=0||entry.getValue().indexOf('\n')>=0)
           throw new Exception("Invalid MCP authentication header.");
         connection.setRequestProperty(entry.getKey(),entry.getValue());
       }
