@@ -293,7 +293,7 @@ public class PluginManager {
       String method=action.optString("method","GET").toUpperCase(Locale.US);
       if(!method.equals("GET")&&!method.equals("POST")&&!method.equals("PUT")&&!method.equals("DELETE"))throw new Exception("Supported adapter methods are GET, POST, PUT and DELETE.");
       String header=action.optString("authHeader","Authorization"),prefix=action.optString("authPrefix","Bearer");
-      if(!header.matches("[A-Za-z0-9-]{1,64}")||!prefix.matches("[A-Za-z0-9._ -]{0,32}"))throw new Exception("Invalid adapter authentication header configuration.");
+      if(!McpClient.isSafeCredentialHeader(header)||!prefix.matches("[A-Za-z0-9._ -]{0,32}"))throw new Exception("Invalid or reserved adapter authentication header configuration.");
       JSONObject schema=action.optJSONObject("parameters");
       if(schema!=null&&(!"object".equals(schema.optString("type","object"))||schema.optJSONObject("properties")==null))throw new Exception("Adapter action parameters must be a JSON object schema with a properties object.");
       if(schema!=null&&schema.toString().length()>20000)throw new Exception("Adapter action parameter schemas are limited to 20 KB.");
