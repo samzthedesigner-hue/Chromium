@@ -24,7 +24,7 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build APKs
-        run: gradle --no-daemon assembleDebug assembleRelease
+        run: gradle --no-daemon testDebugUnitTest assembleDebug assembleRelease
       - name: Enforce 150 MiB APK ceiling
         shell: bash
         run: |
