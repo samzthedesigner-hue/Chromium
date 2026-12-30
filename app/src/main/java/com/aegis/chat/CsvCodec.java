@@ -38,7 +38,7 @@ public final class CsvCodec {
         if(i>0)out.append(',');
         String value=row.get(i)==null?"":row.get(i);
         if(value.indexOf(',')>=0||value.indexOf('"')>=0||value.indexOf('\n')>=0||value.indexOf('\r')>=0)
-          out.append('"').append(value.replace("\"",""\"")).append('"');
+          out.append('"').append(value.replace("\"","\"\"")).append('"');
         else out.append(value);
       }
       out.append("\r\n");
