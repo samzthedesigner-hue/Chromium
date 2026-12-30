@@ -137,8 +137,40 @@ public class PluginManager {
   }
 
   public String testConnection(String id)throws Exception{
-    JSONObject manifest=refreshMcpTools(id);
-    return "Connected to "+manifest.optString("name")+" · "+manifest.optJSONArray("tools").length()+" MCP tools discovered.";
+    File file=store.safe(store.plugins,id+".json");if(!file.isFile())throw new Exception("Installed plugin not found.");
+    JSONObject manifest=new JSONObject(Store.read(file));
+    if("mcp".equals(manifest.optString("kind"))){
+      JSONObject refreshed=refreshMcpTools(id);
+      return "Connected to "+refreshed.optString("name")+" · "+refreshed.optJSONArray("tools").length()+" MCP tools discovered.";
+    }
+    JSONArray actions=manifest.optJSONArray("actions");if(actions==null||actions.length()==0)throw new Exception("Adapter has no actions to test.");
+    JSONObject action=null;
+    for(int i=0;i<actions.length();i++){JSONObject candidate=actions.optJSONObject(i);if(candidate!=null){action=candidate;break;}}
+    if(action==null)throw new Exception("Adapter has no valid action.");
+    String endpoint=action.optString("url","");URL url=new URL(endpoint);
+    if(!"https".equalsIgnoreCase(url.getProtocol())||url.getUserInfo()!=null||isPrivateHost(url.getHost()))throw new Exception("Adapter endpoint is not a safe public HTTPS URL.");
+    if(endpoint.contains("{")||endpoint.contains("}")){
+      InetAddress.getAllByName(url.getHost());
+      return "Adapter host is reachable. HTTP probe skipped because this action requires path parameters; use a real action call to test the endpoint.";
+    }
+    HttpURLConnection connection=(HttpURLConnection)url.openConnection();
+    try{
+      connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(10000);connection.setReadTimeout(10000);
+      connection.setRequestMethod("HEAD");connection.setRequestProperty("User-Agent","Chromium-Android/3.8.0");
+      String credentialName=manifest.optString("credentialKey",""),secret=credentialName.isEmpty()?"":new VaultStore(context).get(credentialName);
+      String header=action.optString("authHeader","Authorization"),prefix=action.optString("authPrefix","Bearer");
+      if(secret!=null&&!secret.isEmpty()){
+        if(!McpClient.isSafeCredentialHeader(header))throw new Exception("Adapter authentication header is reserved or invalid.");
+        connection.setRequestProperty(header,prefix.isEmpty()?secret:prefix+" "+secret);
+      }
+      int status=connection.getResponseCode();
+      if(status>=300&&status<400)throw new Exception("Adapter redirects are blocked for security.");
+      if(status==401||status==403)throw new Exception("Adapter host is reachable but requires a valid Vault credential (HTTP "+status+").");
+      if(status==404)throw new Exception("Adapter host responded, but the configured endpoint returned HTTP 404.");
+      if(status>=500)throw new Exception("Adapter host returned a server error (HTTP "+status+").");
+      if(status==405||status==400||status==422)return "Adapter host is reachable (HTTP "+status+"). The endpoint does not support HEAD or requires action parameters; test a real action to confirm.";
+      return "Adapter connection test passed (HTTP "+status+").";
+    }finally{connection.disconnect();}
   }
 
   private java.util.Map<String,String> credentialsFor(JSONObject manifest)throws Exception{
