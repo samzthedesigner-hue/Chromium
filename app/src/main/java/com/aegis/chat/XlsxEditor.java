@@ -19,6 +19,7 @@ public final class XlsxEditor {
     if(sheetName==null||sheetName.trim().isEmpty())throw new Exception("Provide a worksheet name.");
     if(cellRef==null||!cellRef.matches("[A-Z]{1,3}[1-9][0-9]{0,6}"))throw new Exception("Cell must be an A1-style reference such as B4.");
     if(value==null||value.length()>10000)throw new Exception("Cell value is limited to 10,000 characters.");
+    for(int i=0;i<value.length();i++){char ch=value.charAt(i);if(ch<0x20&&ch!='\n'&&ch!='\r'&&ch!='\t')throw new Exception("Cell text contains an invalid XML control character.");}
     String type=valueType==null?"text":valueType.toLowerCase(java.util.Locale.US);
     if(!type.equals("text")&&!type.equals("number")&&!type.equals("blank"))throw new Exception("Cell value_type must be text, number or blank.");
     if("number".equals(type)){
