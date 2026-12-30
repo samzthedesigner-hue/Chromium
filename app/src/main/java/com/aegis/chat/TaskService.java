@@ -3,12 +3,15 @@ package com.aegis.chat;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.content.SharedPreferences;
 import org.json.*;
 
 /** Runs persistent, resumable research and work tasks under Android foreground-service rules. */
 public class TaskService extends Service {
   private static final String CHANNEL="chromium_tasks";
-  private volatile boolean running;\n  private volatile Agent activeAgent;\n  private volatile String activeTaskId;
+  private volatile boolean running;
+  private volatile Agent activeAgent;
+  private volatile String activeTaskId;
 
   @Override public void onCreate() {
     super.onCreate();
@@ -20,6 +23,12 @@ public class TaskService extends Service {
 
   @Override public int onStartCommand(Intent intent,int flags,int startId) {
     startForeground(41,notification("Preparing queued work"));
+    if(intent!=null&&"CANCEL_TASK".equals(intent.getAction())) {
+      String id=intent.getStringExtra("task_id");
+      if(activeAgent!=null&&id!=null&&id.equals(activeTaskId)) activeAgent.cancel();
+      else if(!running) { stopForeground(true);stopSelf(); }
+      return START_NOT_STICKY;
+    }
     if(!running) {
       running=true;
       String requested=intent==null?null:intent.getStringExtra("task_id");
@@ -67,13 +76,19 @@ public class TaskService extends Service {
         notifyProgress("Working: "+task.optString("title"));
         try {
           Agent agent=new Agent();
+          activeAgent=agent;activeTaskId=id;
           JSONArray history=new JSONArray().put(new JSONObject().put("role","user").put("content",task.optString("prompt")));
           JSONArray resume=task.optJSONArray("messages");
           Tools tools=new Tools(store,what->false,true);
           String result=agent.runTask(prefs,store,tools,history,this::notifyProgress,resume,
             messages->queue.checkpoint(id,messages));
+          activeAgent=null;activeTaskId=null;
 
-          activeAgent=null;activeTaskId=null;\n          if(Agent.CONTINUE_REQUIRED.equals(result)) {
+          if("Stopped.".equals(result)) {
+            notifyProgress("Cancelled: "+task.optString("title"));
+            continue;
+          }
+          if(Agent.CONTINUE_REQUIRED.equals(result)) {
             long next=System.currentTimeMillis()+30000L;
             queue.defer(id,"Progress checkpoint saved. Continuing automatically.",next);
             ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
@@ -92,6 +107,7 @@ public class TaskService extends Service {
             new TaskScheduler(this).schedule(again.getString("id"),next);
           }
         } catch(Exception error) {
+          activeAgent=null;activeTaskId=null;
           queue.defer(id,error.getMessage(),System.currentTimeMillis()+900000L);
           ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
             .notify(42,notification("Task paused; retry scheduled: "+error.getMessage()));
@@ -100,6 +116,7 @@ public class TaskService extends Service {
     } catch(Exception error) {
       notifyProgress("Queue error: "+error.getMessage());
     } finally {
+      activeAgent=null;activeTaskId=null;
       running=false;
       stopForeground(true);
       stopSelf();
