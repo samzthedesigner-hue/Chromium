@@ -307,11 +307,27 @@ public class PluginManager {
     if(source.isEmpty())throw new Exception("This adapter has no update manifest URL.");
     JSONObject fresh=validateRestManifest(fetchJson(source),source);
     if(!id.equals(fresh.optString("id")))throw new Exception("The update manifest ID does not match the installed adapter.");
-    fresh.put("credentialKey",current.optString("credentialKey",""))
+    boolean credentialSafe=true;
+    JSONObject oldActionsByName=new JSONObject();JSONArray oldActions=current.optJSONArray("actions");
+    if(oldActions!=null)for(int i=0;i<oldActions.length();i++){JSONObject oldAction=oldActions.optJSONObject(i);if(oldAction!=null)oldActionsByName.put(oldAction.optString("name"),oldAction);}
+    JSONArray newActions=fresh.optJSONArray("actions");JSONObject oldPermissions=current.optJSONObject("permissions"),safePermissions=new JSONObject();
+    for(int i=0;i<newActions.length();i++){
+      JSONObject nextAction=newActions.getJSONObject(i),oldAction=oldActionsByName.optJSONObject(nextAction.optString("name"));
+      boolean sameHost=false,sameMethod=false;
+      if(oldAction!=null){
+        sameHost=new URL(oldAction.optString("url")).getHost().equalsIgnoreCase(new URL(nextAction.optString("url")).getHost());
+        sameMethod=oldAction.optString("method","GET").equalsIgnoreCase(nextAction.optString("method","GET"));
+      }
+      if(!sameHost)credentialSafe=false;
+      if(oldPermissions!=null&&sameHost&&oldPermissions.has(nextAction.optString("name"))){
+        String permission=oldPermissions.optString(nextAction.optString("name"));
+        if(!"read".equals(permission)||"GET".equalsIgnoreCase(nextAction.optString("method","GET")))safePermissions.put(nextAction.optString("name"),permission);
+      }
+    }
+    fresh.put("credentialKey",credentialSafe?current.optString("credentialKey",""):"")
       .put("enabled",current.optBoolean("enabled",true))
       .put("installedAt",current.optLong("installedAt",System.currentTimeMillis()))
-      .put("updatedAt",System.currentTimeMillis());
-    if(current.optJSONObject("permissions")!=null)fresh.put("permissions",current.optJSONObject("permissions"));
+      .put("updatedAt",System.currentTimeMillis()).put("permissions",safePermissions);
     Store.write(file,fresh.toString(),false);
     return fresh;
   }
