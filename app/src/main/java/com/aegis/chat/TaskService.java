@@ -8,7 +8,7 @@ import org.json.*;
 /** Runs persistent, resumable research and work tasks under Android foreground-service rules. */
 public class TaskService extends Service {
   private static final String CHANNEL="chromium_tasks";
-  private volatile boolean running;
+  private volatile boolean running;\n  private volatile Agent activeAgent;\n  private volatile String activeTaskId;
 
   @Override public void onCreate() {
     super.onCreate();
@@ -73,7 +73,7 @@ public class TaskService extends Service {
           String result=agent.runTask(prefs,store,tools,history,this::notifyProgress,resume,
             messages->queue.checkpoint(id,messages));
 
-          if(Agent.CONTINUE_REQUIRED.equals(result)) {
+          activeAgent=null;activeTaskId=null;\n          if(Agent.CONTINUE_REQUIRED.equals(result)) {
             long next=System.currentTimeMillis()+30000L;
             queue.defer(id,"Progress checkpoint saved. Continuing automatically.",next);
             ((NotificationManager)getSystemService(NOTIFICATION_SERVICE))
