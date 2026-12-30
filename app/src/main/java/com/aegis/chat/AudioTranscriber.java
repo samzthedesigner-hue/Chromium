@@ -113,6 +113,7 @@ public final class AudioTranscriber {
       boolean inputDone = false, outputDone = false;
       int sampleRate = input.getInteger(MediaFormat.KEY_SAMPLE_RATE);
       int channels = input.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+      int pcmEncoding=input.containsKey(MediaFormat.KEY_PCM_ENCODING)?input.getInteger(MediaFormat.KEY_PCM_ENCODING):android.media.AudioFormat.ENCODING_PCM_16BIT;
       long framesSeen = 0, outputSamples = 0;
       double nextOutputFrame = 0.0;
       while (!outputDone) {
@@ -130,11 +131,16 @@ public final class AudioTranscriber {
           ByteBuffer pcm = decoder.getOutputBuffer(out);
           if (pcm != null && info.size > 0) {
             pcm.position(info.offset); pcm.limit(info.offset + info.size); pcm.order(ByteOrder.LITTLE_ENDIAN);
-            int frameBytes = Math.max(2, channels * 2), frames = info.size / frameBytes;
+            int bytesPerSample=pcmEncoding==android.media.AudioFormat.ENCODING_PCM_FLOAT?4:pcmEncoding==android.media.AudioFormat.ENCODING_PCM_8BIT?1:2;
+            int frameBytes = Math.max(bytesPerSample, channels * bytesPerSample), frames = info.size / frameBytes;
             ByteBuffer converted = ByteBuffer.allocate(32768).order(ByteOrder.LITTLE_ENDIAN);
             for (int i = 0; i < frames; i++) {
               int sum = 0;
-              for (int ch = 0; ch < channels; ch++) sum += pcm.getShort();
+              for (int ch = 0; ch < channels; ch++) {
+                if(pcmEncoding==android.media.AudioFormat.ENCODING_PCM_FLOAT){float value=Math.max(-1f,Math.min(1f,pcm.getFloat()));sum+=(int)(value*32767f);}
+                else if(pcmEncoding==android.media.AudioFormat.ENCODING_PCM_8BIT){sum= sum+(((pcm.get()&0xff)-128)<<8);}
+                else sum+=pcm.getShort();
+              }
               short mono = (short)(sum / Math.max(1, channels));
               while (nextOutputFrame <= framesSeen) {
                 if (converted.remaining() < 2) { stream.write(converted.array(), 0, converted.position()); converted.clear(); }
@@ -153,6 +159,7 @@ public final class AudioTranscriber {
           MediaFormat fmt = decoder.getOutputFormat();
           if (fmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) sampleRate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE);
           if (fmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) channels = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
+          if (fmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) pcmEncoding = fmt.getInteger(MediaFormat.KEY_PCM_ENCODING);
         }
       }
       stream.flush();
