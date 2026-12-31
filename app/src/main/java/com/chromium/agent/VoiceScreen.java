@@ -15,6 +15,7 @@ import org.json.*;
 import java.io.*;
 import java.util.concurrent.CountDownLatch;
 abstract class VoiceScreen extends PluginScreen {
+    TextView speechVoiceSettingLabel;
     void applyInstalledVoice() {
         if (tts == null)return;
         String wanted = prefs.getString("tts_voice", "");
