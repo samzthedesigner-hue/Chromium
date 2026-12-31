@@ -23,7 +23,7 @@ abstract class MainBase extends Activity {
     ScrollView scroll;
     EditText input;
     TextView status;
-    Button send;
+    TextView send;
     Agent agent;
     TextToSpeech tts;
     OfflineVoice offlineVoice;
