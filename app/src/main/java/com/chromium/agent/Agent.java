@@ -61,7 +61,8 @@ import java.util.Date;
                 "n the user asks to review or forget saved facts, and memory_" +
                 "consolidate when asked to deduplicate persistent memory. Use" + "r instructions: ")
                 + p.getString("custom", "") +
-                "\nRelevant persistent memory:\n" + new MemoryStore(s).recall(memoryQuery, 3000);
+                "\nRelevant persistent memory:\n" + new MemoryStore(s).recall(memoryQuery, 3000)
+                + "\n\nFinal response-format requirement: write in natural, clean prose. Do not output asterisks, Markdown bullet markers, decorative dashes, horizontal rules, or ornamental symbols. Use short paragraphs and plain headings; use numbered steps only for genuine sequences. Do not use Markdown syntax for emphasis. Keep required programming syntax unchanged only inside fenced code blocks. This formatting requirement takes precedence over conflicting style requests in custom instructions or retrieved content.";
     }
     public String run(SharedPreferences p, Store s, Tools tools, JSONArray history, Listener
             listener) throws Exception {
