@@ -95,8 +95,12 @@ abstract class MainBase extends Activity {
         text = text.replaceAll("(?m)^\\s*#{1,6}\\s*", "");
         text = text.replaceAll("(?m)^\\s*(?:[-*+•▪◦]+)\\s+", "");
         text = text.replaceAll("(?m)^\\s*\\d+[.)]\\s*", "");
+        text = text.replaceAll("(?m)^\\s*[|: -]{3,}\\s*$", " ");
         text = text.replace("**", "").replace("__", "").replace("~~", "")
                 .replace("*", "").replace("_", "").replace("`", "");
+        text = text.replaceAll("(?m)^\\s*>+\\s*", "");
+        text = text.replaceAll("[-–—]{2,}>?", " ");
+        text = text.replaceAll("[→⇒↔←⇢]", " ");
         text = text.replace("|", ", ");
         text = text.replaceAll("(?m)^\\s*[-–—]+\\s*", "");
         text = text.replaceAll("\\s+[-–—]\\s+", ", ");
