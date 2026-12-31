@@ -22,42 +22,95 @@ abstract class ChatScreen extends MainBase {
         }
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(18, 24, 18, 18);
+        panel.setPadding(dp(14), dp(18), dp(14), dp(14));
         panel.setBackgroundColor(0xff171b25);
-        String[] tabs = {
-            "New chat", "Chats", "Library", "Research", "Tasks", "Activity log", "Autonomy controls",
-                    "Plugins & adapters", "Memory", "Vault", "Settings", "Storage"
-        };
-        String[] actions = {
-            "New", "Chats", "Library", "Research", "Tasks", "Activity", "Autonomy", "Plugins",
-                    "Memory", "Vault", "Settings", "Storage"
-        };
-        for (int i = 0; i<tabs.length; i++) {
-            final String action = actions[i];
-            Button b = button(tabs[i], () -> {
-                drawer.dismiss();
-                navigate(action);
-            });
-            panel.addView(b, new LinearLayout.LayoutParams(-1, -2));
-        }
-        panel.addView(button("Stop speech", () -> {
-            drawer.dismiss();
-            stopSpeech();
-        }), new LinearLayout.LayoutParams(-1, -2));
+
+        TextView heading = new TextView(this);
+        heading.setText("CHROMIUM");
+        heading.setTextColor(0xfff1f3f8);
+        heading.setTextSize(19);
+        heading.setTypeface(null, android.graphics.Typeface.BOLD);
+        heading.setPadding(dp(8), dp(4), dp(8), dp(2));
+        panel.addView(heading);
+        TextView sub = new TextView(this);
+        sub.setText("Your workspace");
+        sub.setTextColor(0xff9ca6b8);
+        sub.setTextSize(12);
+        sub.setPadding(dp(8), 0, dp(8), dp(12));
+        panel.addView(sub);
+
+        addDrawerSection(panel, "WORKSPACE",
+                new String[][]{{"＋  New chat","New"},{"▤  Chats","Chats"},
+                        {"▣  Library","Library"},{"⌕  Research","Research"},
+                        {"◷  Tasks","Tasks"},{"≡  Activity log","Activity"}});
+        addDrawerSection(panel, "TOOLS & CONTROL",
+                new String[][]{{"⌘  Plugins & adapters","Plugins"},{"✧  Memory","Memory"},
+                        {"▣  Vault","Vault"},{"⚙  Autonomy controls","Autonomy"},
+                        {"▦  Storage","Storage"},{"⚙  Settings","Settings"}});
+        addDrawerSection(panel, "APP",
+                new String[][]{{"↻  Check for updates","Updates"},{"◖))  Stop speech","StopSpeech"}});
+
         ScrollView menu = new ScrollView(this);
+        menu.setFillViewport(true);
         menu.addView(panel);
-        drawer = new PopupWindow(menu, Math.min((int)(getResources().getDisplayMetrics()
-                .widthPixels*.78f), 320), -1, true);
+        int width = Math.min((int)(getResources().getDisplayMetrics().widthPixels*.88f), 360);
+        drawer = new PopupWindow(menu, width, -1, true);
         drawer.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xff171b25));
         drawer.setOutsideTouchable(true);
-        drawer.setElevation(18);
+        drawer.setElevation(dp(18));
+        drawer.setAnimationStyle(android.R.style.Animation_Activity);
         drawer.showAtLocation(root, Gravity.LEFT|Gravity.TOP, 0, 0);
-        panel.setTranslationX(-320);
-        panel.animate().translationX(0).setDuration(180).start();
     }
+
+    private void addDrawerSection(LinearLayout panel, String title, String[][] entries) {
+        TextView label = new TextView(this);
+        label.setText(title);
+        label.setTextColor(0xff8995aa);
+        label.setTextSize(10);
+        label.setTypeface(null, android.graphics.Typeface.BOLD);
+        label.setLetterSpacing(.08f);
+        label.setPadding(dp(8), dp(14), dp(8), dp(6));
+        panel.addView(label);
+
+        for (int i=0; i<entries.length; i+=2) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int j=i; j<Math.min(i+2,entries.length); j++) {
+                final String action=entries[j][1];
+                TextView item = new TextView(this);
+                item.setText(entries[j][0]);
+                item.setTextColor(0xffe5e9f2);
+                item.setTextSize(13);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setSingleLine(true);
+                item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                item.setPadding(dp(10), 0, dp(6), 0);
+                item.setContentDescription(entries[j][0].replaceAll("^[^ ]+  ",""));
+                android.graphics.drawable.GradientDrawable bg =
+                        new android.graphics.drawable.GradientDrawable();
+                bg.setColor(0xff222936);
+                bg.setCornerRadius(dp(12));
+                item.setBackground(bg);
+                item.setOnClickListener(v -> {
+                    if (drawer != null) drawer.dismiss();
+                    if ("StopSpeech".equals(action)) stopSpeech();
+                    else navigate(action);
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
+                lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(item, lp);
+            }
+            if (entries.length%2==1 && i+1>=entries.length) {
+                View spacer = new View(this);
+                row.addView(spacer,new LinearLayout.LayoutParams(0,dp(48),1));
+            }
+            panel.addView(row);
+        }
+    }
+
     void navigate(String s) {
         switch (s) {
-            case "Storage": StorageScreen.show(this, store);
+            case "Storage": StorageScreen.show(this, store);\n            break;\n            case "Updates": UpdateManager.show(this);
             break;
             case"New":newChat();
             break;
