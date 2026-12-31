@@ -52,9 +52,18 @@ import java.util.*;
     }
     public synchronized JSONObject enqueue(String title, String prompt, long runAt, String cadence,
             String priority, JSONArray dependencies, String project)throws Exception {
+        long interval = "daily".equalsIgnoreCase(cadence) ? 86400000L :
+                "weekly".equalsIgnoreCase(cadence) ? 604800000L : 0L;
+        return enqueue(title, prompt, runAt, cadence, priority, dependencies, project, interval);
+    }
+    public synchronized JSONObject enqueue(String title, String prompt, long runAt, String cadence,
+            String priority, JSONArray dependencies, String project, long intervalMillis)throws Exception {
         String cadenceValue = cadence == null ? "once":cadence.trim().toLowerCase(Locale.US);
-        if (!Arrays.asList("once", "daily", "weekly").contains(cadenceValue))throw new Exception(
-                "Cadence must be once, daily or weekly.");
+        if (!Arrays.asList("once", "daily", "weekly", "interval").contains(cadenceValue))throw new Exception(
+                "Cadence must be once, daily, weekly or interval.");
+        if ("interval".equals(cadenceValue) && intervalMillis < 60000L)throw new Exception(
+                "Repeat interval must be at least one minute.");
+        if (intervalMillis > 157680000000L)throw new Exception("Repeat interval is too long.");
         String priorityValue = priority == null ? "normal":priority.trim().toLowerCase(Locale.US);
         if (!Arrays.asList("low", "normal", "high", "urgent").contains(priorityValue))throw new
                 Exception("Priority must be low, normal, high or urgent.");
@@ -92,7 +101,7 @@ import java.util.*;
         long scheduled = Math.max(now+1000, runAt);
         JSONObject task = new JSONObject().put("id", id).put("title", taskTitle).put("prompt",
                 taskPrompt)
-                .put("runAt", scheduled).put("cadence", cadenceValue).put("priority", priorityValue)
+                .put("runAt", scheduled).put("cadence", cadenceValue).put("intervalMillis", intervalMillis).put("priority", priorityValue)
                 .put("dependsOn", safeDeps).put("project", projectName).put("state", "queued")
                 .put("created", now).put("attempts", 0).put("autonomyMode", new AutonomyManager(
                 context).mode());
