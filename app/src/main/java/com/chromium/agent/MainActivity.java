@@ -183,26 +183,6 @@ public class MainActivity extends VoiceScreen {
         feed.addView(card, p);
         return card;
     }
-    private String normalizeAssistantFormatting(String source) {
-        StringBuilder clean = new StringBuilder();
-        boolean code = false;
-        for (String line : source.split("\\n", -1)) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("```")) {
-                code = !code;
-                clean.append(line).append("\n");
-                continue;
-            }
-            if (!code && !trimmed.startsWith("|")) {
-                if (trimmed.matches("[-*_]{3,}")) continue;
-                line = line.replace("*", "");
-                line = line.replaceAll("(?m)^\\s*[-+•▪◦]\\s+", "");
-                line = line.replaceAll("\\s+[—–]\\s+", ", ");
-            }
-            clean.append(line).append("\n");
-        }
-        return clean.toString().trim();
-    }
     void finishStreaming(LinearLayout card, String text) {
         text = normalizeAssistantFormatting(text == null ? "" : text);
         persistMessage("assistant", text);
