@@ -1,4 +1,5 @@
 name: Chromium Android Build
+# CI intentionally uses JVM/Python tests and lint only; no emulator jobs.
 
 on:
   push:
