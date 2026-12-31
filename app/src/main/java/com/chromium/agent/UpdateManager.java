@@ -280,7 +280,7 @@ final class UpdateManager {
                 new AlertDialog.Builder(activity).setTitle("Allow Chromium to install updates")
                         .setMessage("Android requires permission for Chromium to hand the downloaded APK to the system installer.")
                         .setPositiveButton("Open settings",(d,w)->{
-                    prefs.edit().putBoolean("permission_prompted",false).apply();
+                    prefs.edit().putBoolean("permission_prompted",true).apply();
                     Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:"+activity.getPackageName()));
                     activity.startActivity(settings);
