@@ -87,7 +87,7 @@ abstract class MainBase extends Activity {
         liveSpeechBuffer.setLength(0);
         if (!rest.isEmpty())queueLiveSpeech(rest);
     }
-    private String cleanSpeechText(String source) {
+    String cleanSpeechText(String source) {
         if (source == null) return "";
         String text = source.replaceAll("(?s)\\x60{3}.*?\\x60{3}", " ");
         text = text.replaceAll("!\\[([^\\]]*)\\]\\([^)]*\\)", "$1");
