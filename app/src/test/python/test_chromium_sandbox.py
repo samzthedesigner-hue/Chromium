@@ -29,8 +29,17 @@ class PythonSandboxTests(unittest.TestCase):
         source = "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n - 1)\nprint(factorial(5))"
         self.assertEqual(sandbox.run(source), "120\n")
 
-    def test_import_is_blocked(self):
-        self.assertIn("Unsupported statement", sandbox.run("import os"))
+    def test_safe_standard_library_imports(self):
+        source = "import math\\nfrom statistics import mean\\nprint(round(math.sqrt(81) + mean([2, 4, 6]), 2))"
+        self.assertEqual(sandbox.run(source), "13.0\\n")
+
+    def test_safe_json_import(self):
+        source = "import json\\ndata = json.loads('\\u007b\\\\"value\\\\u007c\\\\" : 7}')\\nprint(json.dumps(data))"
+        self.assertIn('"value"', sandbox.run(source))
+        self.assertIn("7", sandbox.run(source))
+
+    def test_unsafe_import_is_blocked(self):
+        self.assertIn("not available", sandbox.run("import os"))
 
     def test_attribute_access_is_blocked(self):
         self.assertIn("Unsupported expression", sandbox.run("print((1).__class__)"))
