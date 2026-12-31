@@ -73,21 +73,37 @@ public class MainActivity extends VoiceScreen {
         attachmentTray.setOrientation(LinearLayout.HORIZONTAL);
         attachmentScroll.addView(attachmentTray);
         root.addView(attachmentScroll, new LinearLayout.LayoutParams(-1, -2));
+        // One rounded composer with every action integrated into the textbox.
         LinearLayout compose = new LinearLayout(this);
+        compose.setOrientation(LinearLayout.HORIZONTAL);
+        compose.setGravity(Gravity.CENTER_VERTICAL);
+        compose.setPadding(dp(8), dp(5), dp(7), dp(5));
+        GradientDrawable composerBg = new GradientDrawable();
+        composerBg.setColor(0xff202631);
+        composerBg.setCornerRadius(dp(28));
+        composerBg.setStroke(dp(1), 0xff343d4b);
+        compose.setBackground(composerBg);
         input = new EditText(this);
         input.setTextColor(Color.WHITE);
-        input.setHintTextColor(0xff8790a2);
+        input.setHintTextColor(0xff9aa4b5);
         input.setHint("Message Chromium");
-        input.setMaxLines(5);
+        input.setTextSize(16);
+        input.setPadding(dp(10), dp(10), dp(6), dp(10));
+        input.setBackgroundColor(Color.TRANSPARENT);
+        input.setMinHeight(dp(46));
+        input.setMaxLines(6);
         input.setSingleLine(false);
-        input.setImeOptions(6);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+                | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         compose.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        compose.addView(button("\uff0b", () -> attachmentMenu()));
-        compose.addView(button("Mic", () -> speech()));
-        compose.addView(button("Speak", () -> speakLast()));
-        send = button("Send", () -> send());
+        compose.addView(composerAction("+", "Add attachment", () -> attachmentMenu(), false));
+        compose.addView(composerAction("🎙", "Voice input", () -> speech(), false));
+        compose.addView(composerAction("◖))", "Speak last response", () -> speakLast(), false));
+        send = composerAction("↑", "Send message", () -> send(), true);
         compose.addView(send);
-        root.addView(compose);
+        LinearLayout.LayoutParams composerParams = new LinearLayout.LayoutParams(-1, -2);
+        composerParams.setMargins(dp(2), dp(7), dp(2), dp(4));
+        root.addView(compose, composerParams);
         setContentView(root);
         input.requestFocus();
         input.setOnEditorActionListener((v, action, event) -> {
@@ -105,6 +121,27 @@ public class MainActivity extends VoiceScreen {
                 android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[] {
             "android.permission.POST_NOTIFICATIONS"
         }, 90);
+    }
+    int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+    TextView composerAction(String label, String description, Runnable action, boolean primary) {
+        TextView v = new TextView(this);
+        v.setText(label);
+        v.setTextColor(primary ? Color.WHITE : 0xffd5dbea);
+        v.setTextSize(primary ? 22 : 19);
+        v.setGravity(Gravity.CENTER);
+        v.setContentDescription(description);
+        v.setFocusable(true);
+        v.setClickable(true);
+        v.setPadding(dp(8), 0, dp(8), 0);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(primary ? 0xff5267d8 : Color.TRANSPARENT);
+        shape.setCornerRadius(dp(22));
+        v.setBackground(shape);
+        v.setOnClickListener(view -> action.run());
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(primary ? 42 : 38), dp(42)));
+        return v;
     }
     Button button(String s, Runnable r) {
         Button b = new Button(this);
