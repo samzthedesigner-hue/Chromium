@@ -30,6 +30,7 @@ import java.util.Date;
                 "d tools for files, Library, memory and web retrieval. ") +
                 ("Optional Groq hosted tools are disabled unless separately co" +
                 "nfigured. Use run_code for restricted local Python or JavaSc" + "ript. ") +
+                ("For speech voice requests, use list_speech_voices to inspect the bundled offline Joe voice and installed Android voices, then call set_speech_voice with bundled_joe, android, or an exact listed Android voice ID. Confirm the selected voice to the user; the app saves the choice in Settings. Do not claim a voice changed unless the tool confirms it. ") +
                 ("Use csv_read and csv_edit for structured CSV work, xlsx_read" +
                 " and xlsx_set_cell for reading and editing XLSX worksheets w" +
                 "hile preserving embedded media, docx_replace_text for replac" +
