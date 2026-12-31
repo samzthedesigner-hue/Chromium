@@ -400,7 +400,7 @@ abstract class ChatScreen extends MainBase {
     private boolean handleLocalVoiceCommand(String text) {
         if (!(this instanceof VoiceScreen) || text == null)return false;
         String trimmed = text.trim();
-        if (trimmed.matches("(?is).*(?:list|show|available).*voices?.*")) {
+        if (trimmed.matches("(?is).*(?:(?:list|show).*voices?|voices?.*(?:available|installed)).*")) {
             add("user", trimmed);
             add("assistant", ((VoiceScreen)this).listSpeechVoicesForAgent());
             status.setText("Available speech voices.");
