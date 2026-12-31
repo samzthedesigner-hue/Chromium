@@ -297,30 +297,60 @@ abstract class ChatScreen extends MainBase {
             }
             if (line.trim().startsWith("|") && line.contains("|")) {
                 flushPlain(parent, plain);
-                TableLayout table = new TableLayout(this);
-                table.setStretchAllColumns(true);
+                java.util.ArrayList<String[]> tableRows = new java.util.ArrayList<>();
+                int columnCount = 0;
                 while (i<lines.length && lines[i].trim().startsWith("|") && lines[i].contains("|")) {
                     String row = lines[i++].trim();
-                    if (row.matches("\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)+\\|?"))continue;
-                    String[] cells = row.replaceAll("^\\|", "").replaceAll("\\|$", "").split("\\|",
-                            -1);
-                    TableRow tr = new TableRow(this);
-                    for (int c = 0; c<cells.length; c++) {
-                        TextView cell = new TextView(this);
-                        cell.setText(cells[c].trim());
-                        cell.setTextColor(0xfff1f3f8);
-                        cell.setTextSize(prefs.getInt("size", 16)-1);
-                        cell.setPadding(10, 8, 10, 8);
-                        cell.setBackgroundResource(android.R.drawable.dialog_holo_light_frame);
-                        if (table.getChildCount() == 0)cell.setTypeface(null,
-                                android.graphics.Typeface.BOLD);
-                        tr.addView(cell, new TableRow.LayoutParams(0, -2, 1));
+                    String[] cells = row.replaceAll("^\\|", "").replaceAll("\\|$", "").split("\\|", -1);
+                    boolean separator = cells.length > 0;
+                    for (String value : cells) {
+                        if (!value.trim().matches(":?-{2,}:?")) { separator = false; break; }
                     }
-                    table.addView(tr);
+                    if (separator) continue;
+                    for (int c=0;c<cells.length;c++) cells[c]=cells[c].trim();
+                    tableRows.add(cells);
+                    columnCount = Math.max(columnCount, cells.length);
                 }
-                HorizontalScrollView hs = new HorizontalScrollView(this);
-                hs.addView(table);
-                parent.addView(hs);
+                if (!tableRows.isEmpty()) {
+                    TableLayout table = new TableLayout(this);
+                    table.setStretchAllColumns(true);
+                    table.setShrinkAllColumns(false);
+                    table.setPadding(dp(2), dp(2), dp(2), dp(2));
+                    int minTableWidth = Math.max(getResources().getDisplayMetrics().widthPixels - dp(72),
+                            columnCount * dp(116));
+                    table.setMinimumWidth(minTableWidth);
+                    for (int r=0;r<tableRows.size();r++) {
+                        String[] cells=tableRows.get(r);
+                        TableRow tr=new TableRow(this);
+                        for (int c=0;c<columnCount;c++) {
+                            TextView cell=new TextView(this);
+                            cell.setText(c<cells.length ? cells[c] : "");
+                            cell.setTextColor(0xffedf2fb);
+                            cell.setTextSize(Math.max(12, prefs.getInt("size",16)-1));
+                            cell.setGravity(Gravity.CENTER_VERTICAL);
+                            cell.setMinWidth(dp(108));
+                            cell.setPadding(dp(12),dp(10),dp(12),dp(10));
+                            cell.setLineSpacing(dp(2),1.0f);
+                            cell.setTextIsSelectable(true);
+                            android.graphics.drawable.GradientDrawable cellBg =
+                                    new android.graphics.drawable.GradientDrawable();
+                            cellBg.setColor(r==0 ? 0xff26364d : (r%2==0 ? 0xff202a38 : 0xff1b2431));
+                            cellBg.setCornerRadius(dp(5));
+                            cellBg.setStroke(dp(1),0xff3b4b62);
+                            cell.setBackground(cellBg);
+                            if(r==0) cell.setTypeface(null,android.graphics.Typeface.BOLD);
+                            tr.addView(cell,new TableRow.LayoutParams(0,-2,1));
+                        }
+                        TableLayout.LayoutParams rowLp=new TableLayout.LayoutParams(-1,-2);
+                        rowLp.setMargins(0,0,0,dp(3));
+                        table.addView(tr,rowLp);
+                    }
+                    HorizontalScrollView hs=new HorizontalScrollView(this);
+                    hs.setHorizontalScrollBarEnabled(true);
+                    hs.setFillViewport(false);
+                    hs.addView(table,new HorizontalScrollView.LayoutParams(-2,-2));
+                    parent.addView(hs,new LinearLayout.LayoutParams(-1,-2));
+                }
                 continue;
             }
             plain.append(line).append("\n");
