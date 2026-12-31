@@ -23,7 +23,9 @@ abstract class VoiceScreen extends PluginScreen {
         while (!pendingLiveSpeech.isEmpty())queueLiveSpeech(pendingLiveSpeech.removeFirst());
     }
     void beginLiveSpeech() {
-        liveSpeechBuffer.setLength(0);\n        pendingLiveSpeech.clear();\n        if (tts != null && ttsReady) tts.stop();
+        liveSpeechBuffer.setLength(0);
+        pendingLiveSpeech.clear();
+        if (tts != null && ttsReady) tts.stop();
     }
     void speakStreamToken(String token) {
         if (!prefs.getBoolean("speak_streamed_replies", true) || token == null || token.isEmpty())return;
