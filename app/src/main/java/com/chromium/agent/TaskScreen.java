@@ -32,8 +32,29 @@ abstract class TaskScreen extends LibraryScreen {
         Spinner cadence = new Spinner(this);
         cadence.setAdapter(new ArrayAdapter<String>(this,
                 android.R.layout.simple_spinner_dropdown_item, new String[] {
-            "Once", "Daily", "Weekly"
+            "Once", "Repeat at a custom interval"
         }));
+        EditText repeatEvery = new EditText(this);
+        repeatEvery.setHint("Repeat every (e.g. 1)");
+        repeatEvery.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        repeatEvery.setText("1");
+        Spinner repeatUnit = new Spinner(this);
+        repeatUnit.setAdapter(new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_dropdown_item, new String[] {
+            "Minutes", "Hours", "Days", "Weeks"
+        }));
+        TextView repeatHint = new TextView(this);
+        repeatHint.setText("Repeating tasks run again after each completed research cycle. Android may defer background work to save battery.");
+        repeatHint.setTextColor(0xff9ca6b8);
+        cadence.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view,
+                    int position, long id) {
+                repeatEvery.setEnabled(position == 1);
+                repeatUnit.setEnabled(position == 1);
+                repeatHint.setVisibility(position == 1 ? View.VISIBLE : View.GONE);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
         Spinner priority = new Spinner(this);
         priority.setAdapter(new ArrayAdapter<String>(this,
                 android.R.layout.simple_spinner_dropdown_item, new String[] {
@@ -53,8 +74,17 @@ abstract class TaskScreen extends LibraryScreen {
                         .toString());
                 if (hours<0 || hours>43800)throw new Exception(
                         "Start delay must be between now and five years from now.");
-                String repeat = cadence.getSelectedItemPosition() == 1 ? "daily"
-                        :cadence.getSelectedItemPosition() == 2 ? "weekly":"once";
+                String repeat = cadence.getSelectedItemPosition() == 1 ? "interval":"once";
+                long intervalMillis = 0L;
+                if ("interval".equals(repeat)) {
+                    long amount = Long.parseLong(repeatEvery.getText().toString().trim());
+                    if (amount < 1)throw new Exception("Repeat interval must be at least one.");
+                    long multiplier = new long[] {60000L, 3600000L, 86400000L, 604800000L}
+                            [repeatUnit.getSelectedItemPosition()];
+                    if (amount > 157680000000L / multiplier)throw new Exception(
+                            "Repeat interval cannot exceed five years.");
+                    intervalMillis = amount * multiplier;
+                }
                 String[] priorities = {
                     "normal", "low", "high", "urgent"
                 };
@@ -68,7 +98,7 @@ abstract class TaskScreen extends LibraryScreen {
                 JSONObject task = tasks.enqueue(title.getText().toString(), prompt.getText()
                         .toString(),
                         System.currentTimeMillis()+Math.max(0, hours)*3600000L+5000, repeat,
-                        priorityValue, deps, project.getText().toString().trim());
+                        priorityValue, deps, project.getText().toString().trim(), intervalMillis);
                 status.setText("Task queued: "+task.optString("id")+" \u00b7 "+priorityValue);
                 showTasks();
             } catch (Exception e) {
