@@ -3,7 +3,7 @@
 Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the pinned sherpa-onnx Android runtime and offline voice model, builds a universal arm64-v8a + x86_64 debug/release APK, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum APK size, and publishes tagged builds as GitHub Releases. The full pipeline runs on main-branch commits, manual dispatch and release tags. Emulator jobs use the stable Ubuntu 24.04 hosted image and explicit software-rendering options.
+Android 7.0+ (API 24), 64-bit arm64-v8a phones. The GitHub Actions workflow fetches the pinned sherpa-onnx Android runtime and offline voice model, builds debug/release APKs, runs Python sandbox tests, JVM unit tests and Android lint, enforces a 150 MiB maximum APK size, and publishes builds as GitHub Releases. No emulator or Android instrumentation tests are run.
 
 ## Architecture
 - **Groq**: configurable reasoning model, default `openai/gpt-oss-20b`. Interactive chat responses stream progressively, including reconstruction of streamed function/tool calls. Groq supplies reasoning while Chromium native tools handle search, code execution and device operations. No Compound models.
@@ -32,7 +32,7 @@ The app requests access to files through Android's Storage Access Framework. API
 
 ## Build and release
 
-GitHub Actions uses a standard ubuntu-latest hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. The universal APK is assembled first, followed by Python sandbox tests, Android unit tests, Android lint and Android 15 and Android 16 emulator launch smoke tests. The workflow enforces the 150 MiB per-APK ceiling, uploads build artifacts, and publishes release APKs for v* tags. Release signing currently uses the CI debug signing key and is suitable for test distribution only; a persistent private release keystore must be configured before production updates.
+GitHub Actions uses an Ubuntu 24.04 hosted runner, JDK 17, Android SDK 35 and Gradle 8.9. It assembles debug/release APKs, runs Python sandbox tests, JVM unit tests and Android lint, enforces the 150 MiB per-APK ceiling, uploads build artifacts and publishes release APKs. No emulator or instrumentation tests are part of CI. Release builds use KEYSTORE_B64, KEYSTORE_PASSWORD and KEY_ALIAS when configured; otherwise CI uses the repository test keystore when present or a temporary runner-local test key. Configure a persistent private release keystore for consistent update signing.
 
 ## Plugin credential safety
 
@@ -51,5 +51,5 @@ Adapter manifests cannot choose a Vault credential. The catalogue combines offic
 If the build job fails with runner_id 0 before any step starts, use the manual **Hosted Runner Probe** workflow. If that one-step probe also fails before allocation, the problem is GitHub hosted-runner eligibility/configuration rather than Chromium source or Gradle; check repository Actions settings, account restrictions, included Actions minutes and spending limits, then contact GitHub Support with the affected run IDs.
 - The persistent Library supports nested virtual folders, file moves, folder-specific browsing, rename/delete, indexed search and checksum-based duplicate cleanup. Folder metadata is stored separately from the file bytes.
 - OCR and media-analysis results are cached as separate Library indexes so subsequent chats can reuse extracted text and labels without repeating the on-device processing.
-- Emulator instrumentation checks cover app launch, encrypted Vault round-trips, Library folder storage, offline TTS assets, WorkManager scheduling/pause/resume/cancel, persistent-memory tool dispatch, MCP schema/header routing and REST/MCP permission enforcement, cross-run DOCX editing with package preservation, and PDF text extraction, overlays, merge and rotation on Android 15 and Android 16. The workflow also runs the restricted Python sandbox test suite before Android unit tests, lint and emulator checks.
+Android behavior is validated through JVM unit tests, Python sandbox tests, static analysis and on-device acceptance testing. CI deliberately does not launch emulators or run instrumentation tests.
 - Background research can write uniquely named progress files to the workspace and import completed outputs into the reusable Library without overwriting an existing Library item. Append operations remain foreground-only so interrupted background calls cannot duplicate content.
