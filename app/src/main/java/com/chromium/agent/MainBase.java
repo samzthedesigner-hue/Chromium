@@ -87,8 +87,27 @@ abstract class MainBase extends Activity {
         liveSpeechBuffer.setLength(0);
         if (!rest.isEmpty())queueLiveSpeech(rest);
     }
+    private String cleanSpeechText(String source) {
+        if (source == null) return "";
+        String text = source.replaceAll("(?s)\\x60{3}.*?\\x60{3}", " ");
+        text = text.replaceAll("!\\[([^\\]]*)\\]\\([^)]*\\)", "$1");
+        text = text.replaceAll("\\[([^\\]]+)\\]\\([^)]*\\)", "$1");
+        text = text.replaceAll("(?m)^\\s*#{1,6}\\s*", "");
+        text = text.replaceAll("(?m)^\\s*(?:[-*+•▪◦]+)\\s+", "");
+        text = text.replaceAll("(?m)^\\s*\\d+[.)]\\s*", "");
+        text = text.replace("**", "").replace("__", "").replace("~~", "")
+                .replace("*", "").replace("_", "").replace("`", "");
+        text = text.replace("|", ", ");
+        text = text.replaceAll("(?m)^\\s*[-–—]+\\s*", "");
+        text = text.replaceAll("\\s+[-–—]\\s+", ", ");
+        text = text.replaceAll("<[^>]+>", " ");
+        text = text.replaceAll("[\\t ]+", " ").replaceAll(" *\\n+ *", ". ");
+        return text.trim();
+    }
     private void queueLiveSpeech(String text) {
         if (isFinishing())return;
+        text = cleanSpeechText(text);
+        if (text.isEmpty()) return;
         if ("offline_american_male".equals(prefs.getString("tts_engine",
                 "offline_american_male"))) {
             queueOfflineLiveSpeech(text);
