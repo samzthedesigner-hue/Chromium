@@ -24,10 +24,20 @@ import java.util.concurrent.TimeUnit;
         long delay = Math.max(0L, at-System.currentTimeMillis());
         Data input = new Data.Builder().putString("task_id", id).build();
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TaskWorker.class)
+                .setConstraints(constraints())
                 .setInputData(input).setInitialDelay(delay, TimeUnit.MILLISECONDS).addTag(TAG)
                 .addTag("chromium_task_id_"+id).build();
         WorkManager.getInstance(context).enqueueUniqueWork(unique(id), policy, request);
     }
+    private Constraints constraints(){
+    android.content.SharedPreferences p=context.getSharedPreferences("cfg",0);
+    return new Constraints.Builder()
+      .setRequiredNetworkType(p.getBoolean("task_unmetered",false)?NetworkType.UNMETERED:NetworkType.CONNECTED)
+      .setRequiresCharging(p.getBoolean("task_charging",false))
+      .setRequiresBatteryNotLow(p.getBoolean("task_battery",false))
+      .build();
+  }
+
     public void cancel(String id) {
         WorkManager manager = WorkManager.getInstance(context);
         manager.cancelUniqueWork(unique(id));

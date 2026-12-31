@@ -234,11 +234,7 @@ import java.util.Date;
             int code = connection.getResponseCode();
             if (code >= 400) {
                 String error = Store.readStream(connection.getErrorStream(), 2000000);
-                if (code == 429)throw new Exception((
-                        "Groq rate limit reached; scheduled tasks are checkpointed an" +
-                        "d retried. retry_after_s=")+retryAfter(connection.getHeaderField(
-                        "retry-after")));
-                throw new Exception("Groq HTTP "+code+": "+error);
+                throw new Exception(GroqErrors.message(code, error, connection.getHeaderField("retry-after")));
             }
             StringBuilder content = new StringBuilder();
             java.util.TreeMap<Integer, StreamToolCall> calls = new java.util.TreeMap<>();
@@ -337,23 +333,11 @@ import java.util.Date;
             int code = conn.getResponseCode();
             String response = Store.readStream(code<400 ? conn.getInputStream():conn.getErrorStream(),
                     2000000);
-            if (code == 429) throw new Exception((
-                    "Groq rate limit reached; scheduled tasks are checkpointed an" +
-                    "d retried. retry_after_s=")+retryAfter(conn.getHeaderField("retry-after")));
-            if (code >= 400) throw new Exception("Groq HTTP "+code+": "+response);
+            if (code >= 400) throw new Exception(GroqErrors.message(code, response, conn.getHeaderField("retry-after")));
             return new JSONObject(response);
         }  finally {
             conn.disconnect();
             conn = null;
-        }
-    }
-    /** Seconds from a Retry-After header, or 0 if absent or unreadable. */
-            static long retryAfter(String header) {
-        try {
-            return header == null ? 0:Math.max(0, (long)Math.ceil(Double.parseDouble(header.trim())));
-        }
-        catch (NumberFormatException e) {
-            return 0;
         }
     }
 }

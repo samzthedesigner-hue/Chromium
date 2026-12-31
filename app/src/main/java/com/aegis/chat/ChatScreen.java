@@ -26,11 +26,11 @@ abstract class ChatScreen extends MainBase {
         panel.setBackgroundColor(0xff171b25);
         String[] tabs = {
             "New chat", "Chats", "Library", "Research", "Tasks", "Activity log", "Autonomy controls",
-                    "Plugins & adapters", "Memory", "Vault", "Settings"
+                    "Plugins & adapters", "Memory", "Vault", "Settings", "Storage"
         };
         String[] actions = {
             "New", "Chats", "Library", "Research", "Tasks", "Activity", "Autonomy", "Plugins",
-                    "Memory", "Vault", "Settings"
+                    "Memory", "Vault", "Settings", "Storage"
         };
         for (int i = 0; i<tabs.length; i++) {
             final String action = actions[i];
@@ -44,7 +44,9 @@ abstract class ChatScreen extends MainBase {
             drawer.dismiss();
             stopSpeech();
         }), new LinearLayout.LayoutParams(-1, -2));
-        drawer = new PopupWindow(panel, Math.min((int)(getResources().getDisplayMetrics()
+        ScrollView menu = new ScrollView(this);
+        menu.addView(panel);
+        drawer = new PopupWindow(menu, Math.min((int)(getResources().getDisplayMetrics()
                 .widthPixels*.78f), 320), -1, true);
         drawer.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0xff171b25));
         drawer.setOutsideTouchable(true);
@@ -55,6 +57,8 @@ abstract class ChatScreen extends MainBase {
     }
     void navigate(String s) {
         switch (s) {
+            case "Storage": StorageScreen.show(this, store);
+            break;
             case"New":newChat();
             break;
             case"Chats":showChats();
