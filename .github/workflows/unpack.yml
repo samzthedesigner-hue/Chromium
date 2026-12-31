@@ -2,17 +2,27 @@ name: Unpack ZIP
 on: workflow_dispatch
 permissions:
   contents: write
+
 jobs:
   unpack:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          unzip -o Chromium_full (1).zip -d /tmp/x
+      
+      - name: Unpack and Update Repo
+        run: |
+          # Wrap filename in quotes to handle spaces and parentheses
+          unzip -o "Chromium_full (1).zip" -d /tmp/x
+          
+          # Sync files (excluding workflows to prevent recursive triggers)
           rsync -a --exclude '.github/workflows' /tmp/x/Chromium-main/ ./
-          rm Chromium_full (1).zip
-          git config user.name github-actions
-          git config user.email github-actions@github.com
+          
+          # Clean up zip
+          rm "Chromium_full (1).zip"
+          
+          # Commit changes
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
           git add -A
-          git commit -m "Unpack Chromium update"
+          git commit -m "Unpack Chromium update" || echo "No changes to commit"
           git push
