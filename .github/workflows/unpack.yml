@@ -8,9 +8,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          unzip -o Chromium_full.zip -d /tmp/x
+          unzip -o Chromium_full (1).zip -d /tmp/x
           rsync -a --exclude '.github/workflows' /tmp/x/Chromium-main/ ./
-          rm Chromium_full.zip
+          rm Chromium_full (1).zip
           git config user.name github-actions
           git config user.email github-actions@github.com
           git add -A
