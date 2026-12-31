@@ -335,14 +335,14 @@ abstract class ChatScreen extends MainBase {
                             android.graphics.drawable.GradientDrawable cellBg =
                                     new android.graphics.drawable.GradientDrawable();
                             cellBg.setColor(r==0 ? 0xff26364d : (r%2==0 ? 0xff202a38 : 0xff1b2431));
-                            cellBg.setCornerRadius(dp(5));
+                            cellBg.setCornerRadius(0);
                             cellBg.setStroke(dp(1),0xff3b4b62);
                             cell.setBackground(cellBg);
                             if(r==0) cell.setTypeface(null,android.graphics.Typeface.BOLD);
                             tr.addView(cell,new TableRow.LayoutParams(0,-2,1));
                         }
                         TableLayout.LayoutParams rowLp=new TableLayout.LayoutParams(-1,-2);
-                        rowLp.setMargins(0,0,0,dp(3));
+                        rowLp.setMargins(0,0,0,0);
                         table.addView(tr,rowLp);
                     }
                     HorizontalScrollView hs=new HorizontalScrollView(this);
