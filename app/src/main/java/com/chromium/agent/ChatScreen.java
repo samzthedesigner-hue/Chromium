@@ -238,8 +238,7 @@ abstract class ChatScreen extends MainBase {
                 StringBuilder code = new StringBuilder();
                 i++;
                 while (i<lines.length && !lines[i].trim().startsWith("```")) {
-                    code.append(lines[i++]).append("
-");
+                    code.append(lines[i++]).append("\n");
                 }
                 if (i<lines.length)i++;
                 TextView label = new TextView(this);
@@ -279,8 +278,7 @@ abstract class ChatScreen extends MainBase {
                                     lang.equalsIgnoreCase("python3") || lang.equalsIgnoreCase("py"))
                                     ? CodeInterpreter.runPython(this, source)
                                     :CodeInterpreter.runJavaScript(source);
-                            runOnUiThread(() -> bubble("Local execution output:
-"+result, false));
+                            runOnUiThread(() -> bubble("Local execution output:\n"+result, false));
                         } catch (Exception e) {
                             runOnUiThread(() -> bubble("Local execution error: "+e.getMessage(),
                                     false));
@@ -325,8 +323,7 @@ abstract class ChatScreen extends MainBase {
                 parent.addView(hs);
                 continue;
             }
-            plain.append(line).append("
-");
+            plain.append(line).append("\n");
             i++;
         }
         flushPlain(parent, plain);
