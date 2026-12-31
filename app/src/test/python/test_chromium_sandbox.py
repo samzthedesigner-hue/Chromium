@@ -33,7 +33,7 @@ class PythonSandboxTests(unittest.TestCase):
         source = """import math
 from statistics import mean
 print(round(math.sqrt(81) + mean([2, 4, 6]), 2))"""
-        self.assertEqual(sandbox.run(source), "13.0\\n")
+        self.assertEqual(sandbox.run(source), "13.0\n")
 
     def test_safe_json_import(self):
         source = """import json
@@ -47,7 +47,7 @@ print(json.dumps(data))"""
         self.assertIn("not available", sandbox.run("import os"))
 
     def test_attribute_access_is_blocked(self):
-        self.assertIn("Unsupported expression", sandbox.run("print((1).__class__)"))
+        self.assertIn("Attribute access is blocked", sandbox.run("print((1).__class__)"))
 
     def test_filesystem_calls_are_blocked(self):
         self.assertIn("Only approved built-ins", sandbox.run("open('secret.txt')"))
