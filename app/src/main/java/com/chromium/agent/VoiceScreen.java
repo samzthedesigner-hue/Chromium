@@ -212,7 +212,10 @@ abstract class VoiceScreen extends PluginScreen {
         }
     }
     void stopSpeech() {
-        speechRequest++;\n        pendingLiveSpeech.clear();\n        liveSpeechBuffer.setLength(0);\n        stopSpeechPlayback();
+        speechRequest++;
+        pendingLiveSpeech.clear();
+        liveSpeechBuffer.setLength(0);
+        stopSpeechPlayback();
         if (tts != null)tts.stop();
         status.setText("Speech stopped.");
     }
