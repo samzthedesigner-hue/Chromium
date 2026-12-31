@@ -15,6 +15,27 @@ import org.json.*;
 import java.io.*;
 import java.util.concurrent.CountDownLatch;
 abstract class MainBase extends Activity {
+    String normalizeAssistantFormatting(String source) {
+        StringBuilder clean = new StringBuilder();
+        boolean code = false;
+        for (String line : source.split("\\n", -1)) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("```")) {
+                code = !code;
+                clean.append(line).append("\n");
+                continue;
+            }
+            if (!code && !trimmed.startsWith("|")) {
+                if (trimmed.matches("[-*_]{3,}")) continue;
+                line = line.replace("*", "");
+                line = line.replaceAll("(?m)^\\s*[-+•▪◦]\\s+", "");
+                line = line.replaceAll("\\s+[—–]\\s+", ", ");
+            }
+            clean.append(line).append("\n");
+        }
+        return clean.toString().trim();
+    }
+
     SharedPreferences prefs;
     Store store;
     LibraryStore library;
