@@ -196,8 +196,8 @@ public class MainActivity extends VoiceScreen {
             if (!code && !trimmed.startsWith("|")) {
                 if (trimmed.matches("[-*_]{3,}")) continue;
                 line = line.replace("*", "");
-                line = line.replaceAll("(?m)^\\\\s*[-+•▪◦]\\\\s+", "");
-                line = line.replaceAll("\\\\s+[—–]\\\\s+", ", ");
+                line = line.replaceAll("(?m)^\\s*[-+•▪◦]\\s+", "");
+                line = line.replaceAll("\\s+[—–]\\s+", ", ");
             }
             clean.append(line).append("\\n");
         }
