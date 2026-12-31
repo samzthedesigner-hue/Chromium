@@ -3,10 +3,10 @@
 Chromium is a Java-first Android assistant. Groq supplies language-model reasoning; Android-side capabilities own file access, Library, persistent memory, research retrieval, scheduling, notifications and local utilities.
 
 ## Build
-Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the pinned sherpa-onnx Android runtime and offline voice model, builds a universal arm64-v8a + x86_64 debug/release APK, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum APK size, and publishes tagged builds as GitHub Releases. Every main-branch commit runs the complete build and test pipeline; manual dispatch and release tags are also supported.
+Android 7.0+ (API 24), 64-bit arm64-v8a phones and x86_64 emulators. The GitHub Actions workflow fetches the pinned sherpa-onnx Android runtime and offline voice model, builds a universal arm64-v8a + x86_64 debug/release APK, runs tests/lint and Android 15/16 emulator checks, enforces a 150 MiB maximum APK size, and publishes tagged builds as GitHub Releases. The full pipeline runs on main-branch commits, manual dispatch and release tags. Emulator jobs use the stable Ubuntu 24.04 hosted image and explicit software-rendering options.
 
 ## Architecture
-- **Groq**: configurable reasoning model, default `openai/gpt-oss-20b`. Groq supplies reasoning while Chromium native tools handle search, code execution and device operations. No Compound models.
+- **Groq**: configurable reasoning model, default `openai/gpt-oss-20b`. Interactive chat responses stream progressively, including reconstruction of streamed function/tool calls. Groq supplies reasoning while Chromium native tools handle search, code execution and device operations. No Compound models.
 - **Native tools**: safe calculator, isolated JavaScript interpreter and restricted Python AST interpreter (no user-code imports, attributes, Java/Android, network or filesystem access), HTTPS fetch, app-side web search, Wikimedia Commons image search with license attribution, workspace and Library operations.
 - **Library**: separate reusable private file store with metadata/hash index, attachment chips/removal, import progress, in-app image/audio/video/PDF previews, and persistent OCR/media-analysis caches that are reused across chats.
 - **Rendering**: Markdown headings and tables, native Mermaid TD/TB flowcharts, bar charts, selectable assistant text, copy controls on fenced code blocks only, and local Python/JavaScript execution controls.
