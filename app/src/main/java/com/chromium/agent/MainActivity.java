@@ -39,6 +39,7 @@ public class MainActivity extends VoiceScreen {
         build();
         newChat();
         if (groqKey().isEmpty())settings();
+        new Handler(Looper.getMainLooper()).postDelayed(() -> UpdateManager.checkAtLaunch(this), 2200);
     }
     void build() {
         root = new LinearLayout(this);
@@ -225,6 +226,10 @@ public class MainActivity extends VoiceScreen {
                 status.setText("Vault save failed: "+e.getMessage());
             }
         }).setNegativeButton("Cancel", null).show();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (root != null) root.postDelayed(() -> UpdateManager.resumeInstall(this), 350);
     }
     @Override protected void onDestroy() {
         speechRequest++;
