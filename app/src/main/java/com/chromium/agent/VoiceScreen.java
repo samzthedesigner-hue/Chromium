@@ -256,6 +256,7 @@ abstract class VoiceScreen extends PluginScreen {
         if (choice.equalsIgnoreCase("bundled_joe") || choice.equalsIgnoreCase("joe") ||
                 choice.equalsIgnoreCase("bundled") || choice.equalsIgnoreCase("offline") ||
                 choice.equalsIgnoreCase("bundled american male") ||
+                choice.equalsIgnoreCase("bundled joe") ||
                 choice.equalsIgnoreCase("american male")) {
             prefs.edit().putString("tts_engine", "offline_american_male").remove("tts_voice").apply();
             stopSpeechPlayback();
