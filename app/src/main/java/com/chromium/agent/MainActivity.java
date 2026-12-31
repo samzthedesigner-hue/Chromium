@@ -95,8 +95,8 @@ public class MainActivity extends VoiceScreen {
         input.setSingleLine(false);
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND
                 | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        compose.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         compose.addView(composerAction("+", "Add attachment", () -> attachmentMenu(), false));
+        compose.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         compose.addView(composerAction("🎙", "Voice input", () -> speech(), false));
         compose.addView(composerAction("◖))", "Speak last response", () -> speakLast(), false));
         send = composerAction("↑", "Send message", () -> send(), true);
