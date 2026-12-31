@@ -285,9 +285,10 @@ abstract class TaskScreen extends LibraryScreen {
                     JSONObject details = new JSONObject(t.toString());
                     details.remove("messages");
                     String id = t.optString("id"), state = t.optString("state");
-                    boolean paused = "paused".equals(state), terminal = "completed".equals(state) ||
-                            "cancelled".equals(state);
-                    String control = terminal ? "Delete record":paused ? "Resume task":"Pause task";
+                    boolean paused = "paused".equals(state) || "waiting".equals(state),
+                            terminal = "completed".equals(state) || "cancelled".equals(state)
+                                    || "failed".equals(state);
+                    String control = terminal ? "Delete record":paused ? "Resume / approve task":"Pause task";
                     new AlertDialog.Builder(this).setTitle(t.optString("title")).setMessage(
                             details.toString(2)).setPositiveButton("Close", null).setNeutralButton(
                             control, (x, w) -> {
