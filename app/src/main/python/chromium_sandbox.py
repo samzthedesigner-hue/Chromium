@@ -1,6 +1,6 @@
 """Restricted Python subset interpreter for Chromium.
 User source is parsed into an AST and interpreted node-by-node. It is never passed to eval/exec.
-No imports, attributes, filesystem, process, socket, Java or Android access are exposed.
+Only curated standard-library imports are exposed; arbitrary imports, filesystem, process, socket, Java and Android access remain blocked.
 """
 import ast
 import math
@@ -13,6 +13,17 @@ class _Break(Exception): pass
 class _Continue(Exception): pass
 class _Return(Exception):
     def __init__(self, value): self.value = value
+
+class _SafeModule:
+    def __init__(self, name, exports):
+        self.name = name
+        self.exports = exports
+
+    def get(self, name):
+        if name.startswith("_") or name not in self.exports:
+            raise ValueError("Module member is not allowed: " + self.name + "." + name)
+        return self.exports[name]
+
 
 class _Runner:
     def __init__(self):
@@ -35,6 +46,19 @@ class _Runner:
             "mean": statistics.mean, "median": statistics.median,
             "stdev": statistics.stdev, "variance": statistics.variance,
             "pi": math.pi, "e": math.e,
+        }
+        import random as _random
+        import json as _json
+        self.modules = {
+            "math": _SafeModule("math", {name: getattr(math, name) for name in (
+                "sqrt","sin","cos","tan","log","log10","exp","floor","ceil","fabs",
+                "factorial","gcd","degrees","radians","isfinite","isnan","pi","e","tau")}),
+            "statistics": _SafeModule("statistics", {name: getattr(statistics, name) for name in (
+                "mean","median","median_low","median_high","mode","multimode","stdev",
+                "variance","pstdev","pvariance","harmonic_mean")}),
+            "random": _SafeModule("random", {name: getattr(_random, name) for name in (
+                "random","randint","randrange","uniform","choice","choices","sample","seed")}),
+            "json": _SafeModule("json", {"dumps": _json.dumps, "loads": _json.loads}),
         }
         self.binary = {
             ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -91,6 +115,11 @@ class _Runner:
             if node.id in self.env:
                 return self.env[node.id]
             raise NameError("Name is not defined: " + node.id)
+        if isinstance(node, ast.Attribute):
+            owner = self.expression(node.value)
+            if isinstance(owner, _SafeModule):
+                return owner.get(node.attr)
+            raise ValueError("Attribute access is blocked except for approved standard-library modules.")
         if isinstance(node, ast.List):
             return self.checked([self.expression(x) for x in node.elts])
         if isinstance(node, ast.Tuple):
@@ -149,6 +178,18 @@ class _Runner:
                 if node.keywords: raise ValueError("User-defined functions accept positional arguments only.")
                 return self.call_function(node.func.id, [self.expression(x) for x in node.args])
             if isinstance(node.func, ast.Attribute):
+                owner = self.expression(node.func.value)
+                if isinstance(owner, _SafeModule):
+                    fn = owner.get(node.func.attr)
+                    args = [self.expression(x) for x in node.args]
+                    kwargs = {}
+                    for kw in node.keywords:
+                        if kw.arg is None: raise ValueError("Keyword unpacking is blocked.")
+                        if owner.name == "json" and kw.arg in ("indent","sort_keys","ensure_ascii"):
+                            kwargs[kw.arg] = self.expression(kw.value)
+                        else:
+                            raise ValueError("Keyword argument is not allowed for this module function.")
+                    return self.checked(fn(*args, **kwargs))
                 if node.keywords: raise ValueError("Safe collection methods accept positional arguments only.")
                 return self.call_method(node.func, [self.expression(x) for x in node.args])
             if not isinstance(node.func, ast.Name) or node.func.id not in self.builtins and node.func.id != "print":
@@ -322,7 +363,22 @@ class _Runner:
 
     def statement(self, node):
         self.check()
-        if isinstance(node, ast.Expr):
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                if item.name not in self.modules or "." in item.name:
+                    raise ValueError("Import is not available in the safe Python sandbox: " + item.name)
+                alias = item.asname or item.name
+                if alias.startswith("_"): raise ValueError("Private import aliases are blocked.")
+                self.env[alias] = self.modules[item.name]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level != 0 or node.module not in self.modules:
+                raise ValueError("Import is not available in the safe Python sandbox: " + str(node.module))
+            module = self.modules[node.module]
+            for item in node.names:
+                if item.name == "*" or item.asname and item.asname.startswith("_"):
+                    raise ValueError("Wildcard and private imports are blocked.")
+                self.env[item.asname or item.name] = module.get(item.name)
+        elif isinstance(node, ast.Expr):
             self.last = self.expression(node.value)
         elif isinstance(node, ast.Assign):
             if len(node.targets) != 1:
