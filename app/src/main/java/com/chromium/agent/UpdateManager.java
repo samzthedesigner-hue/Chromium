@@ -274,12 +274,26 @@ final class UpdateManager {
             activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE).edit().remove(PENDING).apply();
             return;
         }
+        android.content.SharedPreferences prefs=activity.getSharedPreferences(PREFS,Activity.MODE_PRIVATE);
         if(Build.VERSION.SDK_INT>=26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-            Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:"+activity.getPackageName()));
-            activity.startActivity(settings);
+            if(prefs.getBoolean("permission_prompted",false)) {
+                new AlertDialog.Builder(activity).setTitle("Allow Chromium to install updates")
+                        .setMessage("Android requires permission for Chromium to hand the downloaded APK to the system installer.")
+                        .setPositiveButton("Open settings",(d,w)->{
+                    prefs.edit().putBoolean("permission_prompted",false).apply();
+                    Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:"+activity.getPackageName()));
+                    activity.startActivity(settings);
+                }).setNegativeButton("Later",null).show();
+            } else {
+                prefs.edit().putBoolean("permission_prompted",true).apply();
+                Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:"+activity.getPackageName()));
+                activity.startActivity(settings);
+            }
             return;
         }
+        prefs.edit().remove("permission_prompted").apply();
         try {
             Uri uri=FileProvider.getUriForFile(activity,activity.getPackageName()+".fileprovider",apk);
             Intent install=new Intent(Intent.ACTION_VIEW);
