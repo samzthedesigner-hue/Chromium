@@ -15,67 +15,6 @@ import org.json.*;
 import java.io.*;
 import java.util.concurrent.CountDownLatch;
 abstract class VoiceScreen extends PluginScreen {
-    private final StringBuilder liveSpeechBuffer = new StringBuilder();
-    private final java.util.ArrayDeque<String> pendingLiveSpeech = new java.util.ArrayDeque<>();
-    volatile boolean ttsReady = false;
-    void onTtsReady() {
-        ttsReady = true;
-        while (!pendingLiveSpeech.isEmpty())queueLiveSpeech(pendingLiveSpeech.removeFirst());
-    }
-    void beginLiveSpeech() {
-        liveSpeechBuffer.setLength(0);
-        pendingLiveSpeech.clear();
-        if (tts != null && ttsReady) tts.stop();
-    }
-    void speakStreamToken(String token) {
-        if (!prefs.getBoolean("speak_streamed_replies", true) || token == null || token.isEmpty())return;
-        liveSpeechBuffer.append(token);
-        int boundary;
-        while ((boundary = sentenceBoundary(liveSpeechBuffer)) >= 0) {
-            String sentence = liveSpeechBuffer.substring(0, boundary).trim();
-            liveSpeechBuffer.delete(0, boundary);
-            if (!sentence.isEmpty())queueLiveSpeech(sentence);
-        }
-        while (liveSpeechBuffer.length() > 260) {
-            int cut = liveSpeechBuffer.lastIndexOf(" ", 240);
-            if (cut < 80)cut = 240;
-            String part = liveSpeechBuffer.substring(0, cut).trim();
-            liveSpeechBuffer.delete(0, cut);
-            if (!part.isEmpty())queueLiveSpeech(part);
-        }
-    }
-    private int sentenceBoundary(StringBuilder text) {
-        for (int i=0; i<text.length(); i++) {
-            char ch=text.charAt(i);
-            if ((ch=='.' || ch=='!' || ch=='?' || ch=='\n') &&
-                    (i+1==text.length() || Character.isWhitespace(text.charAt(i+1))))return i+1;
-        }
-        return -1;
-    }
-    void finishLiveSpeech() {
-        String rest=liveSpeechBuffer.toString().trim();
-        liveSpeechBuffer.setLength(0);
-        if (!rest.isEmpty())queueLiveSpeech(rest);
-    }
-    private void queueLiveSpeech(String text) {
-        if (isFinishing())return;
-        if (tts == null || !ttsReady) {
-            pendingLiveSpeech.addLast(text);
-            return;
-        }
-        for (int start=0; start<text.length();) {
-            int end=Math.min(text.length(), start+260);
-            if (end<text.length()) {
-                int space=text.lastIndexOf(" ", end);
-                if (space>start+80)end=space;
-            }
-            String part=text.substring(start,end).trim();
-            if (!part.isEmpty())tts.speak(part, TextToSpeech.QUEUE_ADD, null,
-                    "chromium-live-"+System.nanoTime());
-            start=end;
-        }
-    }
-
     void applyInstalledVoice() {
         if (tts == null)return;
         String wanted = prefs.getString("tts_voice", "");
