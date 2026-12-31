@@ -29,7 +29,7 @@ public class MainActivity extends VoiceScreen {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(Locale.UK);
-                ttsReady = true;
+                onTtsReady();
                 applyInstalledVoice();
             }
         });
