@@ -7,6 +7,14 @@ import java.net.*;
     public interface Confirm {
         boolean ask(String what);
     }
+    public interface VoiceControl {
+        String listVoices();
+        String setVoice(String voice);
+    }
+    private VoiceControl voiceControl;
+    public void setVoiceControl(VoiceControl control) {
+        voiceControl = control;
+    }
     private final Store store;
     private Confirm confirm;
     private final MemoryStore memory;
@@ -77,6 +85,10 @@ import java.net.*;
                 .put("parameters", schema));
     }
     public void addDefs(JSONArray a)throws Exception {
+        if (voiceControl != null) {
+            a.put(def("list_speech_voices", "List the bundled voice and Android voices currently available on this device."));
+            a.put(def("set_speech_voice", "Switch Chromium's spoken reply voice. Use bundled_joe for the bundled offline American male voice, android for the Android system default, or an exact Android voice ID returned by list_speech_voices. The selection is saved in app settings.", "voice"));
+        }
         a.put(def("remember", "Save a non-sensitive lasting user fact", "fact"));
         a.put(def("memory_list", "List saved persistent memory facts and their IDs"));
         a.put(def("memory_forget", "Forget one saved memory fact by its ID", "id"));
@@ -233,6 +245,14 @@ import java.net.*;
     private String runInternal(String name, String raw) {
         try {
             JSONObject a = new JSONObject(raw == null || raw.isEmpty() ? "{}":raw);
+            if (name.equals("list_speech_voices")) {
+                return voiceControl == null ? "Voice switching is available only in an active foreground chat.":
+                        voiceControl.listVoices();
+            }
+            if (name.equals("set_speech_voice")) {
+                return voiceControl == null ? "Voice switching is available only in an active foreground chat.":
+                        voiceControl.setVoice(a.optString("voice", ""));
+            }
             if (name.equals("remember")) {
                 memory.remember(a.getString("fact"), "agent");
                 return "Saved to persistent memory.";
