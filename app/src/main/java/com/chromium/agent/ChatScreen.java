@@ -108,9 +108,15 @@ abstract class ChatScreen extends MainBase {
         }
     }
 
-    int dp(float value) {\n        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);\n    }\n\n    void navigate(String s) {
+    int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    void navigate(String s) {
         switch (s) {
-            case "Storage": StorageScreen.show(this, store);\n            break;\n            case "Updates": UpdateManager.show(this);
+            case "Storage": StorageScreen.show(this, store);
+            break;
+            case "Updates": UpdateManager.show(this);
             break;
             case"New":newChat();
             break;
@@ -121,6 +127,8 @@ abstract class ChatScreen extends MainBase {
             case"Research":research();
             break;
             case"Tasks":showTasks();
+            break;
+            case"Projects":showProjects();
             break;
             case"Activity":showActivityLog();
             break;
@@ -230,7 +238,8 @@ abstract class ChatScreen extends MainBase {
                 StringBuilder code = new StringBuilder();
                 i++;
                 while (i<lines.length && !lines[i].trim().startsWith("```")) {
-                    code.append(lines[i++]).append("\n");
+                    code.append(lines[i++]).append("
+");
                 }
                 if (i<lines.length)i++;
                 TextView label = new TextView(this);
@@ -270,7 +279,8 @@ abstract class ChatScreen extends MainBase {
                                     lang.equalsIgnoreCase("python3") || lang.equalsIgnoreCase("py"))
                                     ? CodeInterpreter.runPython(this, source)
                                     :CodeInterpreter.runJavaScript(source);
-                            runOnUiThread(() -> bubble("Local execution output:\n"+result, false));
+                            runOnUiThread(() -> bubble("Local execution output:
+"+result, false));
                         } catch (Exception e) {
                             runOnUiThread(() -> bubble("Local execution error: "+e.getMessage(),
                                     false));
@@ -315,7 +325,8 @@ abstract class ChatScreen extends MainBase {
                 parent.addView(hs);
                 continue;
             }
-            plain.append(line).append("\n");
+            plain.append(line).append("
+");
             i++;
         }
         flushPlain(parent, plain);
