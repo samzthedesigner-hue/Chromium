@@ -29,9 +29,6 @@ import android.graphics.Typeface;
                 out.append(line).append("\n");
                 continue;
             }
-            if (line.matches("^\\s*\\|.*\\|\\s*$")) {
-                out.append(line.replace("|", "  \u2502  ")).append("\n");
-                continue;
             }
             int st = out.length();
             out.append(line).append("\n");
