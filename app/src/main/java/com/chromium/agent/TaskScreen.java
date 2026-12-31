@@ -64,10 +64,19 @@ abstract class TaskScreen extends LibraryScreen {
         box.addView(prompt);
         box.addView(delay);
         box.addView(cadence);
+        repeatEvery.setEnabled(false);
+        repeatUnit.setEnabled(false);
+        repeatHint.setVisibility(View.GONE);
+        box.addView(repeatEvery);
+        box.addView(repeatUnit);
+        box.addView(repeatHint);
         box.addView(priority);
         box.addView(project);
         box.addView(dependencies);
-        new AlertDialog.Builder(this).setTitle("Schedule research / task").setView(box)
+        ScrollView scheduleScroll = new ScrollView(this);
+        scheduleScroll.setFillViewport(true);
+        scheduleScroll.addView(box);
+        new AlertDialog.Builder(this).setTitle("Schedule research / task").setView(scheduleScroll)
                 .setPositiveButton("Queue", (d, w) -> {
             try {
                 long hours = delay.getText().length() == 0 ? 0:Long.parseLong(delay.getText()
