@@ -18,6 +18,10 @@ public class MainActivity extends VoiceScreen {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("cfg", MODE_PRIVATE);
+        if (!prefs.getBoolean("bundled_voice_default_migrated", false)) {
+            prefs.edit().putString("tts_engine", "offline_american_male")
+                    .remove("tts_voice").putBoolean("bundled_voice_default_migrated", true).apply();
+        }
         try {
             if (prefs.getString("key", "").length()>0 && new VaultStore(this).get("groq_api_key")
                     .isEmpty()) {
