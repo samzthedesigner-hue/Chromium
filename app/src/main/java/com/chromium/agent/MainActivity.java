@@ -190,7 +190,7 @@ public class MainActivity extends VoiceScreen {
             String trimmed = line.trim();
             if (trimmed.startsWith("```")) {
                 code = !code;
-                clean.append(line).append("\\n");
+                clean.append(line).append("\n");
                 continue;
             }
             if (!code && !trimmed.startsWith("|")) {
@@ -199,7 +199,7 @@ public class MainActivity extends VoiceScreen {
                 line = line.replaceAll("(?m)^\\s*[-+•▪◦]\\s+", "");
                 line = line.replaceAll("\\s+[—–]\\s+", ", ");
             }
-            clean.append(line).append("\\n");
+            clean.append(line).append("\n");
         }
         return clean.toString().trim();
     }
