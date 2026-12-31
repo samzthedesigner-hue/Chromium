@@ -37,8 +37,8 @@ abstract class VoiceScreen extends PluginScreen {
             java.util.ArrayList<android.speech.tts.Voice> voices = new java.util.ArrayList<>();
             for (android.speech.tts.Voice v:tts.getVoices())if (v.getLocale() != null)voices.add(v);
             if (voices.isEmpty()) {
-                status.setText(("No installed English TTS voices found. Install an English vo" +
-                        "ice in Android Text-to-Speech settings."));
+                status.setText(("No installed Android TTS voices found. Install a voice in Android " +
+                        "Text-to-Speech settings."));
                 return;
             }
             String[] names = new String[voices.size()];
