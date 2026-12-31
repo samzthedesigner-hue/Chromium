@@ -108,13 +108,15 @@ public class MainActivity extends VoiceScreen {
         root.addView(compose, composerParams);
         setContentView(root);
         root.setClipToPadding(false);
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            int top = insets.getSystemWindowInsetTop();
-            int bottom = insets.getSystemWindowInsetBottom();
-            view.setPadding(dp(8), dp(8) + top, dp(8), dp(8) + bottom);
-            return insets;
-        });
-        root.requestApplyInsets();
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                int top = insets.getSystemWindowInsetTop();
+                int bottom = insets.getSystemWindowInsetBottom();
+                view.setPadding(dp(8), dp(8) + top, dp(8), dp(8) + bottom);
+                return insets;
+            });
+            root.requestApplyInsets();
+        }
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         getWindow().setStatusBarColor(Color.rgb(15, 17, 23));
         getWindow().setNavigationBarColor(Color.rgb(15, 17, 23));
