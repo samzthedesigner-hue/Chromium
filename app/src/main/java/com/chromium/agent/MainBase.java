@@ -207,6 +207,7 @@ abstract class MainBase extends Activity {
     abstract void chooseVoice();
     abstract void speakLast();
     abstract void playOfflineSpeech(File wav);
+    abstract void playOfflineSpeech(File wav, CountDownLatch finished);
     abstract void stopSpeechPlayback();
     abstract void stopSpeech();
     abstract void chooseSpeechEngine();
