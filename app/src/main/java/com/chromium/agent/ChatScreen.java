@@ -439,6 +439,17 @@ abstract class ChatScreen extends MainBase {
         }
         beginLiveSpeech();
         Tools tool = new Tools(store, this::confirm);
+        if (this instanceof VoiceScreen) {
+            VoiceScreen voiceScreen = (VoiceScreen)this;
+            tool.setVoiceControl(new Tools.VoiceControl() {
+                @Override public String listVoices() {
+                    return voiceScreen.listSpeechVoicesForAgent();
+                }
+                @Override public String setVoice(String voice) {
+                    return voiceScreen.setSpeechVoiceFromAgent(voice);
+                }
+            });
+        }
         new Thread(() -> {
             String answer;
             try {
