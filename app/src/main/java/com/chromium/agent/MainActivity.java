@@ -212,7 +212,13 @@ public class MainActivity extends VoiceScreen {
                 "openai/gpt-oss-20b is the tested default."));
         modelInfo.setTextColor(0xff9ca6b8);
         box.addView(modelInfo);
-        box.addView(button("Choose speech voice", () -> chooseSpeechEngine()));
+        speechVoiceSettingLabel = new TextView(this);
+        speechVoiceSettingLabel.setTextColor(0xffc4d0e2);
+        speechVoiceSettingLabel.setTextSize(13);
+        speechVoiceSettingLabel.setPadding(dp(8), dp(8), dp(8), dp(4));
+        refreshSpeechVoiceSetting();
+        box.addView(speechVoiceSettingLabel);
+        box.addView(button("Change speech voice", () -> chooseSpeechEngine()));
         box.addView(button("Load models available to this Groq key", () -> new Thread(() -> {
             try {
                 JSONArray a = GroqModels.list(groqKey());
