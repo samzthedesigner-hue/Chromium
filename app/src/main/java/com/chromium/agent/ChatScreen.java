@@ -108,7 +108,7 @@ abstract class ChatScreen extends MainBase {
         }
     }
 
-    void navigate(String s) {
+    int dp(float value) {\n        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);\n    }\n\n    void navigate(String s) {
         switch (s) {
             case "Storage": StorageScreen.show(this, store);\n            break;\n            case "Updates": UpdateManager.show(this);
             break;
