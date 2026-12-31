@@ -97,6 +97,13 @@ import java.util.concurrent.TimeUnit;
             activeAgent = null;
             if (isStopped() || stopHandled)return Result.success();
             if (!taskFile.isFile())return Result.success();
+            JSONObject afterRun = new JSONObject(Store.read(taskFile));
+            if ("waiting".equals(afterRun.optString("state"))) {
+                notifyResult("Approval required: " + task.optString("title")
+                        + ". Open Chromium's Tasks and review the required permission.");
+                queue.scheduleNextDue(triggerId);
+                return Result.success();
+            }
             if ("Stopped.".equals(result)) {
                 queue.update(taskId, "cancelled", "Task stopped.");
                 queue.scheduleNextDue(triggerId);
@@ -146,9 +153,15 @@ import java.util.concurrent.TimeUnit;
                             1000L);
                     int count = retryQueue.deferRetry(failedId, error.getMessage(),
                             System.currentTimeMillis()+delay);
-                    notifyResult("Task paused; retry "+count+" scheduled in "+(delay/60000L)+
-                            " minutes.");
-                    retryQueue.scheduleNextDue(triggerId);
+                    JSONObject afterRetry = new JSONObject(Store.read(file));
+                    if ("failed".equals(afterRetry.optString("state"))) {
+                        notifyResult("Task failed after " + count + " attempts: "
+                                + failedTask.optString("title"));
+                    } else {
+                        notifyResult("Task retry " + count + " scheduled in " + (delay/60000L)
+                                + " minutes: " + failedTask.optString("title"));
+                        retryQueue.scheduleNextDue(triggerId);
+                    }
                 }
             } catch (Exception ignored) {
             }
