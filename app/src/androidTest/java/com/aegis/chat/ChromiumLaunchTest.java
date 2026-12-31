@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
         try(ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 assertNotNull(activity.findViewById(android.R.id.content));
-                assertEquals("com.aegis.chat", activity.getPackageName());
+                assertEquals("com.chromium.agent", activity.getPackageName());
             });
         }
     }
