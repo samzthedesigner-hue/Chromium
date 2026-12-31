@@ -470,6 +470,7 @@ abstract class ChatScreen extends MainBase {
             return;
         }
         beginLiveSpeech();
+        StringBuilder streamedRaw = new StringBuilder();
         Tools tool = new Tools(store, this::confirm);
         if (this instanceof VoiceScreen) {
             VoiceScreen voiceScreen = (VoiceScreen)this;
@@ -529,7 +530,8 @@ abstract class ChatScreen extends MainBase {
                     }
                     @Override public void token(String chunk) {
                         runOnUiThread(() -> {
-                            streamingText.append(chunk);
+                            streamedRaw.append(chunk);
+                            streamingText.setText(normalizeAssistantFormatting(streamedRaw.toString()));
                             speakStreamToken(chunk);
                             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
                         });
