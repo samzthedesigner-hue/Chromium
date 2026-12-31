@@ -77,9 +77,21 @@ import java.util.*;
     public void saveChat(String id, JSONObject chat)throws Exception {
         write(safe(chats, id+".json"), chat.toString(), false);
     }
+    public synchronized boolean deleteChat(File candidate) throws Exception {
+        if (candidate == null) return false;
+        File target = candidate.getCanonicalFile();
+        if (!target.getParentFile().equals(chats.getCanonicalFile()) ||
+                !target.getName().endsWith(".json") || !target.isFile())
+            throw new SecurityException("Invalid saved chat path.");
+        return target.delete();
+    }
     public File[] chatList() {
-        File[] a = chats.listFiles();
-        if (a == null)return new File[0];
+        File[] all = chats.listFiles();
+        if (all == null)return new File[0];
+        ArrayList<File> saved = new ArrayList<>();
+        for (File file : all) if (file.isFile() && file.getName().endsWith(".json"))
+            saved.add(file);
+        File[] a = saved.toArray(new File[0]);
         Arrays.sort(a, (x, y) -> Long.compare(y.lastModified(), x.lastModified()));
         return a;
     }
