@@ -8,7 +8,7 @@ import java.util.Date;
 
 /** Groq is the reasoning provider; Android-side tools own execution and persistence. */
 public class Agent {
-  public interface Listener { void status(String s); }
+  public interface Listener { void status(String s); default void token(String chunk) {} }
   public interface Checkpoint { void save(JSONArray messages) throws Exception; }
   public static final String CONTINUE_REQUIRED = "__CHROMIUM_CONTINUE_REQUIRED__";
   private static final String API = "https://api.groq.com/openai/v1/chat/completions";
@@ -39,17 +39,17 @@ public class Agent {
   }
 
   public String run(SharedPreferences p, Store s, Tools tools, JSONArray history, Listener listener) throws Exception {
-    return runInternal(p,s,tools,history,listener,null,null,12);
+    return runInternal(p,s,tools,history,listener,null,null,12,true);
   }
 
   /** Resumable long-running task execution. Tool-call messages are checkpointed between operations. */
   public String runTask(SharedPreferences p, Store s, Tools tools, JSONArray history, Listener listener,
                         JSONArray resumeMessages, Checkpoint checkpoint) throws Exception {
-    return runInternal(p,s,tools,history,listener,resumeMessages,checkpoint,24);
+    return runInternal(p,s,tools,history,listener,resumeMessages,checkpoint,24,false);
   }
 
   private String runInternal(SharedPreferences p, Store s, Tools tools, JSONArray history, Listener listener,
-                             JSONArray resumeMessages, Checkpoint checkpoint, int maxSteps) throws Exception {
+                             JSONArray resumeMessages, Checkpoint checkpoint, int maxSteps, boolean stream) throws Exception {
     String memoryQuery="";
     for(int i=history.length()-1;i>=0;i--){JSONObject item=history.optJSONObject(i);if(item!=null&&"user".equals(item.optString("role"))){memoryQuery=item.optString("content");break;}}
     String systemMessage=system(p,s,memoryQuery);
@@ -75,8 +75,14 @@ public class Agent {
       listener.status("Reasoning · step "+(step+1));
       JSONObject req = new JSONObject().put("model",model).put("messages",msgs).put("tools",defs).put("tool_choice","auto");
       if(model.startsWith("openai/gpt-oss")) req.put("reasoning_effort","medium");
-      JSONObject message = post(new VaultStore(s.context).get("groq_api_key"),req.toString())
-        .getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+      String apiKey=new VaultStore(s.context).get("groq_api_key");
+      JSONObject message;
+      if(stream){
+        req.put("stream",true);
+        message=postStream(apiKey,req.toString(),listener);
+      }else{
+        message=post(apiKey,req.toString()).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+      }
       String txt = message.isNull("content") ? "" : message.optString("content");
       JSONArray calls = message.optJSONArray("tool_calls");
       if(calls==null || calls.length()==0) return txt;
@@ -157,6 +163,91 @@ public class Agent {
       }
     }
     if(checkpoint!=null){compactMessages(msgs);checkpoint.save(new JSONArray(msgs.toString()));}
+  }
+
+
+  /** Read Groq server-sent events and reconstruct the normal assistant message/tool-call shape. */
+  private JSONObject postStream(String key,String body,Listener listener)throws Exception {
+    if(key==null||key.trim().isEmpty())throw new Exception("Add your Groq API key in Settings.");
+    HttpURLConnection connection=(HttpURLConnection)new URL(API).openConnection();
+    conn=connection;
+    try{
+      connection.setRequestMethod("POST");
+      connection.setConnectTimeout(20000);
+      connection.setReadTimeout(180000);
+      connection.setDoOutput(true);
+      connection.setRequestProperty("Content-Type","application/json");
+      connection.setRequestProperty("Accept","text/event-stream");
+      connection.setRequestProperty("Authorization","Bearer "+key);
+      try(OutputStream output=connection.getOutputStream()){output.write(body.getBytes("UTF-8"));}
+      int code=connection.getResponseCode();
+      if(code>=400){
+        String error=Store.readStream(connection.getErrorStream(),2000000);
+        if(code==429)throw new Exception("Groq rate limit reached. Try again later; scheduled tasks are checkpointed and automatically retried.");
+        throw new Exception("Groq HTTP "+code+": "+error);
+      }
+      StringBuilder content=new StringBuilder();
+      java.util.TreeMap<Integer,StreamToolCall> calls=new java.util.TreeMap<>();
+      try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(connection.getInputStream(),"UTF-8"))){
+        String line;
+        while(!cancelled&&(line=reader.readLine())!=null){
+          if(!line.startsWith("data:"))continue;
+          String data=line.substring(5).trim();
+          if(data.isEmpty())continue;
+          if("[DONE]".equals(data))break;
+          JSONObject event;
+          try{event=new JSONObject(data);}catch(Exception malformed){continue;}
+          JSONObject error=event.optJSONObject("error");
+          if(error!=null)throw new Exception("Groq stream error: "+error.optString("message","Request failed"));
+          JSONArray choices=event.optJSONArray("choices");
+          if(choices==null||choices.length()==0)continue;
+          JSONObject choice=choices.optJSONObject(0);
+          JSONObject delta=choice==null?null:choice.optJSONObject("delta");
+          if(delta==null)continue;
+          Object piece=delta.opt("content");
+          if(piece instanceof String&&!((String)piece).isEmpty()){
+            String token=(String)piece;content.append(token);
+            if(listener!=null)listener.token(token);
+          }
+          JSONArray updates=delta.optJSONArray("tool_calls");
+          if(updates!=null)for(int i=0;i<updates.length();i++){
+            JSONObject update=updates.optJSONObject(i);if(update==null)continue;
+            int index=update.optInt("index",i);
+            StreamToolCall call=calls.get(index);
+            if(call==null){call=new StreamToolCall();calls.put(index,call);}
+            String id=update.optString("id","");if(!id.isEmpty())call.id=id;
+            JSONObject fn=update.optJSONObject("function");
+            if(fn!=null){
+              String name=fn.optString("name","");if(!name.isEmpty())call.name.append(name);
+              String arguments=fn.optString("arguments","");if(!arguments.isEmpty())call.arguments.append(arguments);
+            }
+          }
+        }
+      }
+      if(cancelled)throw new Exception("Stopped.");
+      JSONObject message=new JSONObject().put("role","assistant").put("content",content.toString());
+      if(!calls.isEmpty()){
+        JSONArray toolCalls=new JSONArray();
+        for(java.util.Map.Entry<Integer,StreamToolCall> entry:calls.entrySet()){
+          StreamToolCall call=entry.getValue();
+          if(call.id.isEmpty())throw new Exception("Groq returned a streamed tool call without an ID.");
+          toolCalls.put(new JSONObject().put("id",call.id).put("type","function")
+            .put("function",new JSONObject().put("name",call.name.toString()).put("arguments",call.arguments.toString())));
+        }
+        message.put("tool_calls",toolCalls);
+      }
+      if(content.length()==0&&calls.isEmpty())throw new Exception("Groq returned an empty streaming response.");
+      return message;
+    }finally{
+      connection.disconnect();
+      if(conn==connection)conn=null;
+    }
+  }
+
+  private static final class StreamToolCall{
+    String id="";
+    final StringBuilder name=new StringBuilder();
+    final StringBuilder arguments=new StringBuilder();
   }
 
   private JSONObject post(String key,String body)throws Exception {
