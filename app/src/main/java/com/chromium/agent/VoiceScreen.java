@@ -172,18 +172,120 @@ abstract class VoiceScreen extends PluginScreen {
         status.setText("Speech stopped.");
     }
     void chooseSpeechEngine() {
-        new AlertDialog.Builder(this).setTitle("Speech voice").setItems(new String[] {
-            "Bundled American male (Joe) \u00b7 offline", "Android installed English voices"
-        }, (d, w) -> {
-            if (w == 0) {
+        String current = prefs.getString("tts_engine", "offline_american_male");
+        String[] choices = {
+            "Bundled American male (Joe) · offline",
+            "Android installed voices" + (prefs.getString("tts_voice", "").isEmpty() ?
+                    " · system default":" · " + prefs.getString("tts_voice", ""))
+        };
+        new AlertDialog.Builder(this).setTitle("Speech voice").setSingleChoiceItems(choices,
+                "android".equals(current) ? 1 : 0, (dialog, which) -> {
+            if (which == 0) {
                 prefs.edit().putString("tts_engine", "offline_american_male").apply();
-                status.setText("Bundled American male (Joe) voice selected.");
+                stopSpeechPlayback();
+                dialog.dismiss();
+                status.setText("Bundled American male (Joe) selected and saved.");
                 speakLast();
             } else {
-                prefs.edit().putString("tts_engine", "android").apply();
+                dialog.dismiss();
                 chooseVoice();
             }
+            refreshSpeechVoiceSetting();
         }).setNegativeButton("Cancel", null).show();
+    }
+    String speechVoiceLabel() {
+        if ("android".equals(prefs.getString("tts_engine", "offline_american_male"))) {
+            String id = prefs.getString("tts_voice", "");
+            return "Android voice · " + (id.isEmpty() ? "system default" : id);
+        }
+        return "Bundled American male · Joe · offline";
+    }
+    void refreshSpeechVoiceSetting() {
+        if (speechVoiceSettingLabel != null) speechVoiceSettingLabel.setText(
+                "Current voice: " + speechVoiceLabel());
+    }
+    String listSpeechVoicesForAgent() {
+        if (Looper.myLooper() == Looper.getMainLooper())return listSpeechVoicesOnUi();
+        final java.util.concurrent.atomic.AtomicReference<String> result =
+                new java.util.concurrent.atomic.AtomicReference<>("");
+        final CountDownLatch latch = new CountDownLatch(1);
+        runOnUiThread(() -> {
+            try { result.set(listSpeechVoicesOnUi()); }
+            finally { latch.countDown(); }
+        });
+        try { if (!latch.await(8, java.util.concurrent.TimeUnit.SECONDS))
+            return "Timed out listing installed voices."; }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return "Voice listing interrupted."; }
+        return result.get();
+    }
+    private String listSpeechVoicesOnUi() {
+        StringBuilder out = new StringBuilder();
+        out.append("Bundled voice ID: bundled_joe | American male | offline\n");
+        if (tts == null || !ttsReady)return out.append("Android voices are still loading.").toString();
+        try {
+            for (android.speech.tts.Voice v : tts.getVoices()) {
+                if (v.getLocale() == null)continue;
+                out.append("Android voice ID: ").append(v.getName()).append(" | ")
+                        .append(v.getLocale().toLanguageTag()).append(" | ")
+                        .append(v.isNetworkConnectionRequired() ? "network" : "local").append("\n");
+            }
+        } catch (Exception e) {
+            out.append("Could not list Android voices: ").append(e.getMessage());
+        }
+        return out.toString();
+    }
+    String setSpeechVoiceFromAgent(String requested) {
+        if (Looper.myLooper() == Looper.getMainLooper())return setSpeechVoiceOnUi(requested);
+        final java.util.concurrent.atomic.AtomicReference<String> result =
+                new java.util.concurrent.atomic.AtomicReference<>("");
+        final CountDownLatch latch = new CountDownLatch(1);
+        runOnUiThread(() -> {
+            try { result.set(setSpeechVoiceOnUi(requested)); }
+            finally { latch.countDown(); }
+        });
+        try { if (!latch.await(8, java.util.concurrent.TimeUnit.SECONDS))
+            return "Timed out changing the speech voice."; }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return "Voice change interrupted."; }
+        return result.get();
+    }
+    private String setSpeechVoiceOnUi(String requested) {
+        if (requested == null)return "Voice selection was not provided.";
+        String choice = requested.trim();
+        if (choice.equalsIgnoreCase("bundled_joe") || choice.equalsIgnoreCase("joe") ||
+                choice.equalsIgnoreCase("bundled") || choice.equalsIgnoreCase("offline")) {
+            prefs.edit().putString("tts_engine", "offline_american_male").remove("tts_voice").apply();
+            stopSpeechPlayback();
+            refreshSpeechVoiceSetting();
+            return "Selected bundled American male voice Joe (offline). Saved in Settings.";
+        }
+        if (choice.equalsIgnoreCase("android") || choice.equalsIgnoreCase("system")) {
+            prefs.edit().putString("tts_engine", "android").remove("tts_voice").apply();
+            stopSpeechPlayback();
+            if (tts != null && ttsReady)tts.setLanguage(Locale.UK);
+            refreshSpeechVoiceSetting();
+            return "Selected Android system default voice. Saved in Settings.";
+        }
+        if (tts == null || !ttsReady)return "Android voice engine is still loading. Try again shortly.";
+        try {
+            for (android.speech.tts.Voice voice : tts.getVoices()) {
+                if (voice.getLocale() == null)continue;
+                if (choice.equalsIgnoreCase(voice.getName()) ||
+                        choice.equalsIgnoreCase(voice.getName() + " (" +
+                        voice.getLocale().toLanguageTag() + ")")) {
+                    if (tts.setVoice(voice) == TextToSpeech.SUCCESS) {
+                        prefs.edit().putString("tts_engine", "android").putString("tts_voice",
+                                voice.getName()).apply();
+                        stopSpeechPlayback();
+                        refreshSpeechVoiceSetting();
+                        return "Selected Android voice " + voice.getName() + " (" +
+                                voice.getLocale().toLanguageTag() + "). Saved in Settings.";
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return "Could not select Android voice: " + e.getMessage();
+        }
+        return "Voice not found. Call list_speech_voices to see available voice IDs.";
     }
     void speech() {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission("android.permission.RECORD_AUDIO") !=
