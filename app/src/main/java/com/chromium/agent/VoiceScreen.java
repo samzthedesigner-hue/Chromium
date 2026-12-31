@@ -75,7 +75,7 @@ abstract class VoiceScreen extends PluginScreen {
             }
         }
         if (last.isEmpty())return;
-        final String text = last;
+        final String text = cleanSpeechText(last);
         if ("android".equals(prefs.getString("tts_engine", "offline_american_male"))) {
             if (tts != null)tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "chromium-last");
             return;
