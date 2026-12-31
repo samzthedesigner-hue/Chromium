@@ -207,7 +207,8 @@ class _Runner:
                 if sum(len(x) for x in self.output) > 50000:
                     raise ValueError("Output limit exceeded.")
                 return None
-            return self.checked(self.builtins[node.func.id](*args, **kwargs))
+            function = self.builtins[node.func.id] if node.func.id in self.builtins else self.env[node.func.id]
+            return self.checked(function(*args, **kwargs))
         if isinstance(node, ast.ListComp):
             return self.checked(self.comprehension_values(node, lambda: self.expression(node.elt)))
         if isinstance(node, ast.SetComp):
