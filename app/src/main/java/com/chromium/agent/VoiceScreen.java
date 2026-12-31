@@ -103,6 +103,9 @@ abstract class VoiceScreen extends PluginScreen {
     }
     void playOfflineSpeech(File wav) {
         stopSpeechPlayback();
+        playOfflineSpeech(wav, null);
+    }
+    void playOfflineSpeech(File wav, java.util.concurrent.CountDownLatch finished) {
         speechFile = wav;
         try {
             android.media.MediaPlayer player = new android.media.MediaPlayer();
@@ -117,6 +120,7 @@ abstract class VoiceScreen extends PluginScreen {
                 if (speechPlayer == mp)speechPlayer = null;
                 wav.delete();
                 if (speechFile == wav)speechFile = null;
+                if (finished != null)finished.countDown();
                 status.setText("Finished reading response.");
             });
             player.setOnErrorListener((mp, what, extra) -> {
@@ -124,6 +128,7 @@ abstract class VoiceScreen extends PluginScreen {
                 if (speechPlayer == mp)speechPlayer = null;
                 wav.delete();
                 if (speechFile == wav)speechFile = null;
+                if (finished != null)finished.countDown();
                 status.setText("Offline voice playback failed.");
                 return true;
             });
@@ -131,10 +136,16 @@ abstract class VoiceScreen extends PluginScreen {
         } catch (Exception e) {
             wav.delete();
             if (speechFile == wav)speechFile = null;
+            if (finished != null)finished.countDown();
             status.setText("Could not play generated speech: "+e.getMessage());
         }
     }
     void stopSpeechPlayback() {
+        synchronized (pendingOfflineSpeech) {
+            pendingOfflineSpeech.clear();
+        }
+        java.util.concurrent.CountDownLatch waiting = offlinePlaybackFinished;
+        if (waiting != null)waiting.countDown();
         if (offlineVoice != null)offlineVoice.cancel();
         if (speechPlayer != null) {
             try {
