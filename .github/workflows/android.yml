@@ -140,10 +140,14 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
             FILE="$RUNNER_TEMP/release.jks"; PASS="$SECRET_PASSWORD"; ALIAS="$SECRET_ALIAS"
           else
-              FILE="$RUNNER_TEMP/chromium-test.jks"; PASS=chromium-test; ALIAS=chromium
-            mkdir -p "$RUNNER_TEMP"
-            keytool -genkeypair -keystore "$FILE" -storepass "$PASS" -keypass "$PASS" -alias "$ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Chromium CI Test"
+            PASS=chromium-test; ALIAS=chromium
+            FILE="$GITHUB_WORKSPACE/signing/test.jks"
+            if [ ! -f "$FILE" ]; then
+              FILE="$RUNNER_TEMP/chromium-test.jks"
+              mkdir -p "$RUNNER_TEMP"
+              keytool -genkeypair -keystore "$FILE" -storepass "$PASS" -keypass "$PASS" -alias "$ALIAS" \
+                -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Chromium CI Test"
+            fi
           fi
           { echo "KEYSTORE_FILE=$FILE"; echo "KEYSTORE_PASSWORD=$PASS"; echo "KEY_ALIAS=$ALIAS"; } >> "$GITHUB_ENV"
 
