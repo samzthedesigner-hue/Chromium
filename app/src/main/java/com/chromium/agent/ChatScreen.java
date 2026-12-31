@@ -42,7 +42,7 @@ abstract class ChatScreen extends MainBase {
         addDrawerSection(panel, "WORKSPACE",
                 new String[][]{{"＋  New chat","New"},{"▤  Chats","Chats"},
                         {"▣  Library","Library"},{"⌕  Research","Research"},
-                        {"◷  Tasks","Tasks"},{"≡  Activity log","Activity"}});
+                        {"◷  Tasks","Tasks"},{"▦  Projects","Projects"},{"≡  Activity log","Activity"}});
         addDrawerSection(panel, "TOOLS & CONTROL",
                 new String[][]{{"⌘  Plugins & adapters","Plugins"},{"✧  Memory","Memory"},
                         {"▣  Vault","Vault"},{"⚙  Autonomy controls","Autonomy"},
