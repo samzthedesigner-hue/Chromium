@@ -40,6 +40,9 @@ abstract class MainBase extends Activity {
     volatile int speechRequest = 0;
     final StringBuilder liveSpeechBuffer = new StringBuilder();
     final java.util.ArrayDeque<String> pendingLiveSpeech = new java.util.ArrayDeque<>();
+    final java.util.ArrayDeque<String> pendingOfflineSpeech = new java.util.ArrayDeque<>();
+    volatile boolean offlineSpeechWorkerRunning = false;
+    volatile java.util.concurrent.CountDownLatch offlinePlaybackFinished;
     volatile boolean ttsReady = false;
     void onTtsReady() {
         ttsReady = true;
@@ -48,6 +51,8 @@ abstract class MainBase extends Activity {
     void beginLiveSpeech() {
         liveSpeechBuffer.setLength(0);
         pendingLiveSpeech.clear();
+        pendingOfflineSpeech.clear();
+        stopSpeechPlayback();
         if (tts != null && ttsReady) tts.stop();
     }
     void speakStreamToken(String token) {
@@ -82,6 +87,11 @@ abstract class MainBase extends Activity {
     }
     private void queueLiveSpeech(String text) {
         if (isFinishing())return;
+        if ("offline_american_male".equals(prefs.getString("tts_engine",
+                "offline_american_male"))) {
+            queueOfflineLiveSpeech(text);
+            return;
+        }
         if (tts == null || !ttsReady) {
             pendingLiveSpeech.addLast(text);
             return;
@@ -97,6 +107,53 @@ abstract class MainBase extends Activity {
                     "chromium-live-"+System.nanoTime());
             start=end;
         }
+    }
+    private void queueOfflineLiveSpeech(String text) {
+        synchronized (pendingOfflineSpeech) {
+            pendingOfflineSpeech.addLast(text);
+            if (offlineSpeechWorkerRunning)return;
+            offlineSpeechWorkerRunning = true;
+        }
+        new Thread(() -> {
+            while (true) {
+                String next;
+                synchronized (pendingOfflineSpeech) {
+                    next = pendingOfflineSpeech.pollFirst();
+                    if (next == null) {
+                        offlineSpeechWorkerRunning = false;
+                        return;
+                    }
+                }
+                if (isFinishing())return;
+                File wav = null;
+                try {
+                    if (offlineVoice == null)throw new IllegalStateException(
+                            "Bundled offline voice is not initialized.");
+                    wav = offlineVoice.synthesize(next);
+                    final File audio = wav;
+                    java.util.concurrent.CountDownLatch finished =
+                            new java.util.concurrent.CountDownLatch(1);
+                    offlinePlaybackFinished = finished;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || !"offline_american_male".equals(
+                                prefs.getString("tts_engine", "offline_american_male"))) {
+                            audio.delete();
+                            finished.countDown();
+                        } else playOfflineSpeech(audio, finished);
+                    });
+                    finished.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    if (wav != null)wav.delete();
+                    return;
+                } catch (Exception e) {
+                    if (wav != null)wav.delete();
+                    runOnUiThread(() -> status.setText("Bundled voice failed: "+e.getMessage()));
+                } finally {
+                    offlinePlaybackFinished = null;
+                }
+            }
+        }, "Chromium-Live-Offline-TTS").start();
     }
     abstract void build();
     abstract void showDrawer();
