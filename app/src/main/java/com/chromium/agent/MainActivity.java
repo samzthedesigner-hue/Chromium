@@ -39,7 +39,7 @@ public class MainActivity extends VoiceScreen {
         build();
         newChat();
         if (groqKey().isEmpty())settings();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> UpdateManager.checkAtLaunch(this), 2200);
+        else new Handler(Looper.getMainLooper()).postDelayed(() -> UpdateManager.checkAtLaunch(this), 2200);
     }
     void build() {
         root = new LinearLayout(this);
