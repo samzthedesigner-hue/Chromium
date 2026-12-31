@@ -148,6 +148,7 @@ abstract class VoiceScreen extends PluginScreen {
         java.util.concurrent.CountDownLatch waiting = offlinePlaybackFinished;
         if (waiting != null)waiting.countDown();
         if (offlineVoice != null)offlineVoice.cancel();
+        if (tts != null)tts.stop();
         if (speechPlayer != null) {
             try {
                 speechPlayer.stop();
