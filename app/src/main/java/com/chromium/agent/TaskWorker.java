@@ -26,7 +26,9 @@ import java.util.concurrent.TimeUnit;
         super(context, params);
     }
     @NonNull @Override public ForegroundInfo getForegroundInfo() {
-        String taskId = getInputData().getString("task_id");
+        return foregroundInfoFor(getInputData().getString("task_id"));
+    }
+    private ForegroundInfo foregroundInfoFor(String taskId) {
         int notificationId = notificationIdFor(taskId);
         Notification notification = notification("Preparing queued work", true, taskId);
         if (Build.VERSION.SDK_INT >= 29)
@@ -52,6 +54,7 @@ import java.util.concurrent.TimeUnit;
             if (task == null)return Result.success();
             taskId = task.optString("id");
             activeTaskId = taskId;
+            setForegroundAsync(foregroundInfoFor(taskId)).get(15, TimeUnit.SECONDS);
             taskFile = store.safe(store.tasks, taskId+".json");
             if (!taskFile.isFile())return Result.success();
             long runAt = task.optLong("runAt", System.currentTimeMillis());
