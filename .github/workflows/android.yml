@@ -16,7 +16,7 @@ concurrency:
 jobs:
   android:
     name: Build and test Android app
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Check out source
@@ -143,6 +143,8 @@ jobs:
           api-level: 35
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: gradle --no-daemon connectedDebugAndroidTest
 
