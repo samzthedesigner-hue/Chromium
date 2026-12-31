@@ -259,11 +259,27 @@ import java.util.*;
         log(id, "task-paused", task.optString("title"), "paused");
         return true;
     }
+    public synchronized boolean waitForApproval(String id, String tool, String detail)throws Exception {
+        File file = file(id);
+        if (!file.isFile())return false;
+        JSONObject task = new JSONObject(Store.read(file));
+        String state = task.optString("state");
+        if ("cancelled".equals(state) || "completed".equals(state) || "failed".equals(state))return false;
+        task.put("state", "waiting").put("waitingFor", tool == null ? "" : tool)
+                .put("updated", System.currentTimeMillis())
+                .put("detail", "User approval required for " + (tool == null ? "an action" : tool)
+                        + (detail == null || detail.isEmpty() ? "" : ": " + detail));
+        Store.write(file, task.toString(), false);
+        new TaskScheduler(context).cancel(id);
+        log(id, "task-waiting-approval", tool, "waiting");
+        return true;
+    }
     public synchronized boolean resume(String id)throws Exception {
         File file = file(id);
         if (!file.isFile())return false;
         JSONObject task = new JSONObject(Store.read(file));
-        if (!"paused".equals(task.optString("state")))return false;
+        String current = task.optString("state");
+        if (!"paused".equals(current) && !"waiting".equals(current))return false;
         long at = Math.max(System.currentTimeMillis()+1000L, task.optLong("runAt"));
         task.put("state", "queued").put("runAt", at).put("updated", System.currentTimeMillis()).put(
                 "detail", "Resumed by user");
@@ -277,8 +293,9 @@ import java.util.*;
         if (!file.isFile())return false;
         JSONObject task = new JSONObject(Store.read(file));
         String state = task.optString("state");
-        if ("paused".equals(state) || "cancelled".equals(state) || "completed".equals(state) ||
-                dependencyState(task) != 1)return false;
+        if ("paused".equals(state) || "waiting".equals(state) || "cancelled".equals(state)
+                || "completed".equals(state) || "failed".equals(state) || dependencyState(task) != 1)
+            return false;
         task.put("state", "running").put("updated", System.currentTimeMillis()).put("detail",
                 "Executing");
         Store.write(file, task.toString(), false);
@@ -305,11 +322,14 @@ import java.util.*;
         if ("paused".equals(state) || "cancelled".equals(state) || "completed".equals(state))return
                 task.optInt("attempts", 0);
         int attempts = task.optInt("attempts", 0)+1;
-        task.put("attempts", attempts).put("state", "retry").put("runAt", runAt).put("updated",
-                System.currentTimeMillis()).put("detail", detail == null ? "":detail);
+        boolean permanentlyFailed = attempts >= 8;
+        task.put("attempts", attempts).put("state", permanentlyFailed ? "failed" : "retry")
+                .put("updated", System.currentTimeMillis()).put("detail", detail == null ? "" : detail);
+        if (!permanentlyFailed) task.put("runAt", runAt);
         Store.write(file, task.toString(), false);
-        log(id, "task-retry", task.optString("title"), "retry");
-        new TaskScheduler(context).scheduleContinuation(id, runAt);
+        log(id, permanentlyFailed ? "task-failed" : "task-retry", task.optString("title"),
+                permanentlyFailed ? "failed" : "retry");
+        if (!permanentlyFailed) new TaskScheduler(context).scheduleContinuation(id, runAt);
         return attempts;
     }
     public synchronized void checkpoint(String id, JSONArray messages)throws Exception {
