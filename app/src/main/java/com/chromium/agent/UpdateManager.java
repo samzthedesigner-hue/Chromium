@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
 
 /** In-app updater for signed APKs published by the Chromium GitHub Actions release workflow. */
 final class UpdateManager {
-    private static final String API = "https://api.github.com/repos/samzthedesigner-hue/Chromium/releases/latest";
+    private static final String API = "https://api.github.com/repos/samzthedesigner-hue/Chromium/releases?per_page=20";
     private static final String PREFS = "chromium_updates";
     private static final String PENDING = "pending_apk";
     private static final long MAX_APK = 180L * 1024L * 1024L;
@@ -54,28 +54,48 @@ final class UpdateManager {
     }
 
     static Release latest() throws Exception {
-        JSONObject json = requestJson(API);
-        String tag = json.optString("tag_name", "");
-        long code = releaseVersionCode(tag);
-        if (tag.isEmpty() || code <= 0) throw new IOException("Latest release has no recognised build number.");
-        JSONArray assets = json.optJSONArray("assets");
-        if (assets == null) throw new IOException("Latest release has no downloadable assets.");
-        String apkUrl=null, apkName=null, checksumUrl=null, checksumName=null;
-        long size=0;
-        for (int i=0;i<assets.length();i++) {
-            JSONObject a=assets.optJSONObject(i);
-            if (a==null) continue;
-            String name=a.optString("name","");
-            String url=a.optString("browser_download_url","");
-            if (name.toLowerCase(Locale.US).endsWith(".apk") && !url.isEmpty()) {
-                apkUrl=url; apkName=name; size=a.optLong("size",0);
-            } else if ("SHA256SUMS.txt".equalsIgnoreCase(name) && !url.isEmpty()) {
-                checksumUrl=url; checksumName=name;
+        JSONArray releases = requestArray(API);
+        for (int r=0;r<releases.length();r++) {
+            JSONObject json=releases.optJSONObject(r);
+            if(json==null)continue;
+            String tag=json.optString("tag_name","");
+            long code=releaseVersionCode(tag);
+            if(tag.isEmpty() || code<=0)continue;
+            JSONArray assets=json.optJSONArray("assets");
+            if(assets==null)continue;
+            String apkUrl=null,apkName=null,checksumUrl=null,checksumName=null;
+            long size=0;
+            for(int i=0;i<assets.length();i++) {
+                JSONObject a=assets.optJSONObject(i);
+                if(a==null)continue;
+                String name=a.optString("name","");
+                String url=a.optString("browser_download_url","");
+                if(name.toLowerCase(Locale.US).endsWith(".apk") && !url.isEmpty()) {
+                    apkUrl=url; apkName=name; size=a.optLong("size",0);
+                } else if("SHA256SUMS.txt".equalsIgnoreCase(name) && !url.isEmpty()) {
+                    checksumUrl=url; checksumName=name;
+                }
+            }
+            if(apkUrl!=null && checksumUrl!=null) {
+                if(size>MAX_APK)throw new IOException("Release APK exceeds Chromium's 180 MiB safety limit.");
+                return new Release(tag,apkUrl,apkName,checksumUrl,checksumName,code,size);
             }
         }
-        if (apkUrl==null || checksumUrl==null) throw new IOException("Release is missing its APK or SHA256SUMS.txt.");
-        if (size>MAX_APK) throw new IOException("Release APK exceeds Chromium's 180 MiB safety limit.");
-        return new Release(tag,apkUrl,apkName,checksumUrl,checksumName,code,size);
+        throw new IOException("No compatible Chromium release with an APK and SHA256SUMS.txt was found.");
+    }
+
+    private static JSONArray requestArray(String address) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();
+        c.setConnectTimeout(15000); c.setReadTimeout(20000);
+        c.setRequestProperty("Accept","application/vnd.github+json");
+        c.setRequestProperty("User-Agent","Chromium-Android-Updater");
+        try {
+            int status=c.getResponseCode();
+            InputStream in=status>=200 && status<300 ? c.getInputStream():c.getErrorStream();
+            String body=read(in,2*1024*1024);
+            if(status<200 || status>=300)throw new IOException("GitHub release check returned HTTP "+status+": "+body);
+            return new JSONArray(body);
+        } finally { c.disconnect(); }
     }
 
     private static long releaseVersionCode(String tag) {
@@ -114,25 +134,30 @@ final class UpdateManager {
     static void show(Activity activity) {
         TextView message=new TextView(activity);
         message.setPadding(42,24,42,12);
-        message.setText("Checking the latest signed Chromium release…");
+        message.setText("Checking GitHub Releases…");
+        final Release[] available=new Release[1];
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Chromium updates")
-                .setView(message).setNegativeButton("Close",null).create();
+                .setView(message)
+                .setPositiveButton("Download & install",(d,w)->{
+                    if(available[0]!=null)downloadAndInstall(activity,available[0]);
+                }).setNegativeButton("Close",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false));
         dialog.show();
         check(activity,(release,error)->{
             if(activity.isFinishing())return;
             if(error!=null) {
-                message.setText("Could not check GitHub Releases.\n"+error.getMessage());
+                message.setText("Could not check GitHub Releases.\\n"+error.getMessage());
                 return;
             }
             long installed=installedVersionCode(activity);
             if(release.versionCode<=installed) {
-                message.setText("You're up to date.\nInstalled build: "+installed+"\nLatest release: "+release.tag);
+                message.setText("You're up to date.\\nInstalled build: "+installed+"\\nLatest release: "+release.tag);
                 return;
             }
-            message.setText("Update available: "+release.tag+"\nAPK: "+release.apkName+
-                    "\nSize: "+(release.size>0 ? String.format(Locale.US,"%.1f MiB",release.size/1048576.0):"unknown")+
-                    "\n\nDownload, verify its SHA-256 checksum, then open Android's installer.");
-            dialog.setButton(AlertDialog.BUTTON_POSITIVE,"Download & install",(d,w)->downloadAndInstall(activity,release));
+            available[0]=release;
+            message.setText("Update available: "+release.tag+"\\nAPK: "+release.apkName+
+                    "\\nSize: "+(release.size>0 ? String.format(Locale.US,"%.1f MiB",release.size/1048576.0):"unknown")+
+                    "\\n\\nDownload, verify its SHA-256 checksum, then open Android's installer.");
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
         });
     }
