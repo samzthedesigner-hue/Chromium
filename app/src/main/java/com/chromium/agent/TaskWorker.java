@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit;
 /** Persistent, resumable background task worker. WorkManager owns reboot and process recovery. */
         public final class TaskWorker extends Worker {
     private static final String CHANNEL = "chromium_tasks";
-    private static final int NOTIFICATION_ID = 41;
     private static final Semaphore QUEUE_LOCK = new Semaphore(1, true);
     private volatile Agent activeAgent;
     private volatile String activeTaskId;
@@ -27,11 +26,13 @@ import java.util.concurrent.TimeUnit;
         super(context, params);
     }
     @NonNull @Override public ForegroundInfo getForegroundInfo() {
-        Notification notification = notification("Preparing queued work", true);
+        String taskId = getInputData().getString("task_id");
+        int notificationId = notificationIdFor(taskId);
+        Notification notification = notification("Preparing queued work", true, taskId);
         if (Build.VERSION.SDK_INT >= 29)
-                return new ForegroundInfo(NOTIFICATION_ID, notification,
+                return new ForegroundInfo(notificationId, notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        return new ForegroundInfo(NOTIFICATION_ID, notification);
+        return new ForegroundInfo(notificationId, notification);
     }
     @NonNull @Override public Result doWork() {
         String triggerId = getInputData().getString("task_id");
@@ -50,6 +51,7 @@ import java.util.concurrent.TimeUnit;
             task = queue.nextDueTask();
             if (task == null)return Result.success();
             taskId = task.optString("id");
+            activeTaskId = taskId;
             taskFile = store.safe(store.tasks, taskId+".json");
             if (!taskFile.isFile())return Result.success();
             long runAt = task.optLong("runAt", System.currentTimeMillis());
@@ -162,7 +164,13 @@ import java.util.concurrent.TimeUnit;
         // already persisted by TaskQueue and must never be overwritten here.
         super.onStopped();
     }
-    private Notification notification(String message, boolean ongoing) {
+    static int notificationIdFor(String taskId) {
+        int id = taskId == null ? 0 : taskId.hashCode();
+        id = (id & 0x3fffffff) + 1000;
+        return id == 41 || id == 42 ? id + 1000 : id;
+    }
+    private Notification notification(String message, boolean ongoing, String taskId) {
+        int notificationId = notificationIdFor(taskId);
         Context context = getApplicationContext();
         NotificationManager manager = (NotificationManager)context.getSystemService(
                 Context.NOTIFICATION_SERVICE);
@@ -174,7 +182,7 @@ import java.util.concurrent.TimeUnit;
         android.content.Intent open = new android.content.Intent(context, MainActivity.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP|
                 android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        android.app.PendingIntent tap = android.app.PendingIntent.getActivity(context, 0, open,
+        android.app.PendingIntent tap = android.app.PendingIntent.getActivity(context, notificationId, open,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT|
                 android.app.PendingIntent.FLAG_IMMUTABLE);
         return builder.setContentTitle("Chromium").setContentText(message)
@@ -189,12 +197,14 @@ import java.util.concurrent.TimeUnit;
         }
         NotificationManager manager = (NotificationManager)getApplicationContext().getSystemService(
                 Context.NOTIFICATION_SERVICE);
-        if (manager != null)manager.notify(NOTIFICATION_ID, notification(message, true));
+        if (manager != null)manager.notify(notificationIdFor(activeTaskId),
+                notification(message, true, activeTaskId));
     }
     private void notifyResult(String message) {
         NotificationManager manager = (NotificationManager)getApplicationContext().getSystemService(
                 Context.NOTIFICATION_SERVICE);
-        if (manager != null)manager.notify(NOTIFICATION_ID+1, notification(message, false));
+        String id = activeTaskId == null ? getInputData().getString("task_id") : activeTaskId;
+        if (manager != null)manager.notify(notificationIdFor(id), notification(message, false, id));
     }
     private static final class SharedPreferencesProvider {
         private final Context context;
