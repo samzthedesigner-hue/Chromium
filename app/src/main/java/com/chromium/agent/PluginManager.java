@@ -583,15 +583,36 @@ import java.util.Locale;
         }
         try {
             JSONArray rest = NativeResearch.searchResults(query+
-                    " HTTPS API adapter manifest JSON integration");
+                    " direct raw JSON API adapter manifest plugin");
             for (int i = 0; i<rest.length() && results.length()<30; i++) {
-                JSONObject item = rest.getJSONObject(i).put("kind", "rest");
+                JSONObject item = rest.optJSONObject(i);
+                if (item == null)continue;
+                String link = item.optString("url", "").trim();
+                if (!isDirectManifestUrl(link))continue;
+                item.put("kind", "rest");
+                item.put("installable", true);
                 results.put(item);
             }
         } catch (Exception searchError) {
             if (results.length() == 0)throw searchError;
         }
         return results;
+    }
+    private boolean isDirectManifestUrl(String link) {
+        if (link == null || link.isEmpty())return false;
+        try {
+            URL url = new URL(link);
+            if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getUserInfo() != null)
+                    return false;
+            String host = url.getHost().toLowerCase(Locale.US);
+            String path = url.getPath().toLowerCase(Locale.US);
+            return (host.equals("raw.githubusercontent.com") && path.endsWith(".json")) ||
+                    (path.endsWith(".json") && !host.equals("github.com")) ||
+                    (host.equals("github.com") && path.matches(
+                    "/[^/]+/[^/]+/blob/[^/]+/.+\\.json"));
+        } catch (Exception invalid) {
+            return false;
+        }
     }
     public JSONObject installFromSearchResult(JSONObject item)throws Exception {
         if (item == null)throw new Exception("Invalid plugin catalogue result.");
