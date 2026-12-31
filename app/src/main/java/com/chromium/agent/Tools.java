@@ -185,6 +185,12 @@ import java.net.*;
                 properties).put("required", new JSONArray().put("name").put("operation"))));
     }
     public String run(String name, String raw) {
+        if (background && taskId != null && !taskId.isEmpty()) try {
+            File taskFile = store.safe(store.tasks, taskId + ".json");
+            if (taskFile.isFile() && "waiting".equals(
+                    new JSONObject(Store.read(taskFile)).optString("state")))
+                return "Approval is pending. Stop using tools and tell the user to review the task and approve the required action.";
+        } catch (Exception ignored) {}
         String resource = "", summary = "";
         try {
             JSONObject args = new JSONObject(raw == null || raw.isEmpty() ? "{}":raw);
@@ -213,6 +219,16 @@ import java.net.*;
             if (activity != null)activity.record(taskId, background ? "background-task":"chat",
                     "tool-blocked", name, summary, "denied");
             return "Blocked by the current autonomy permission for "+name+".";
+        }
+        if (background && "confirm".equals(permission)) {
+            try {
+                new TaskQueue(store.context, store, false).waitForApproval(taskId, name, summary);
+                if (activity != null) activity.record(taskId, "background-task",
+                        "tool-waiting-approval", name, summary, "waiting");
+                return "APPROVAL_REQUIRED: This action needs your approval. The task has been paused safely; stop further actions and tell the user which permission must be approved in Chromium's Tasks and autonomy controls.";
+            } catch (Exception approvalError) {
+                return "Error: Could not save approval request: " + approvalError.getMessage();
+            }
         }
         if (!inherited && background && !autonomy.backgroundAllowed(permission)) {
             if (activity != null)activity.record(taskId, "background-task", "tool-blocked", name,
