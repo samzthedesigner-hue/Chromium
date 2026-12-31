@@ -45,7 +45,7 @@ public class MainActivity extends VoiceScreen {
     void build() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(8, 8, 8, 8);
+        root.setPadding(dp(8), dp(8), dp(8), dp(8));
         root.setBackgroundColor(Color.rgb(15, 17, 23));
         LinearLayout nav = new LinearLayout(this);
         nav.addView(button("\u2630", () -> showDrawer()));
@@ -107,6 +107,17 @@ public class MainActivity extends VoiceScreen {
         composerParams.setMargins(dp(2), dp(7), dp(2), dp(4));
         root.addView(compose, composerParams);
         setContentView(root);
+        root.setClipToPadding(false);
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int top = insets.getSystemWindowInsetTop();
+            int bottom = insets.getSystemWindowInsetBottom();
+            view.setPadding(dp(8), dp(8) + top, dp(8), dp(8) + bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().setStatusBarColor(Color.rgb(15, 17, 23));
+        getWindow().setNavigationBarColor(Color.rgb(15, 17, 23));
         input.requestFocus();
         input.setOnEditorActionListener((v, action, event) -> {
             if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) {
