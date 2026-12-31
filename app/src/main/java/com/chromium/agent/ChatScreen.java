@@ -550,14 +550,51 @@ abstract class ChatScreen extends MainBase {
     }
     void showChats() {
         File[] fs = store.chatList();
+        if (fs.length == 0) {
+            new AlertDialog.Builder(this).setTitle("Saved chats")
+                    .setMessage("No saved conversations yet.")
+                    .setPositiveButton("Close", null).show();
+            return;
+        }
         String[] names = new String[fs.length];
-        for (int i = 0; i<fs.length; i++)try {
-            names[i] = new JSONObject(Store.read(fs[i])).optString("title", fs[i].getName());
+        for (int i = 0; i < fs.length; i++) try {
+            JSONObject saved = new JSONObject(Store.read(fs[i]));
+            names[i] = saved.optString("title", fs[i].getName());
+            if (names[i].trim().isEmpty()) names[i] = "Untitled conversation";
         } catch (Exception e) {
             names[i] = fs[i].getName();
         }
-        new AlertDialog.Builder(this).setTitle("Conversations").setItems(names, (d, i) -> openChat(
-                fs[i])).setPositiveButton("Close", null).show();
+        ListView list = new ListView(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_list_item_1, names);
+        list.setAdapter(adapter);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Conversations")
+                .setView(list).setPositiveButton("Close", null).create();
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            dialog.dismiss();
+            openChat(fs[position]);
+        });
+        list.setOnItemLongClickListener((parent, view, position, id) -> {
+            final File selected = fs[position];
+            final String selectedName = names[position];
+            new AlertDialog.Builder(this).setTitle(selectedName)
+                    .setMessage("Delete this saved conversation?")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete chat", (confirmDialog, which) -> {
+                        try {
+                            boolean deleted = store.deleteChat(selected);
+                            if (!deleted) throw new IOException("The saved chat could not be deleted.");
+                            if (selected.getName().equals(chatId + ".json")) newChat();
+                            status.setText("Chat deleted.");
+                            dialog.dismiss();
+                            showChats();
+                        } catch (Exception e) {
+                            status.setText("Chat deletion failed: " + e.getMessage());
+                        }
+                    }).show();
+            return true;
+        });
+        dialog.show();
     }
     void openChat(File f) {
         try {
