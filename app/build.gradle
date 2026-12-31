@@ -8,7 +8,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.aegis.chat'
+        applicationId 'com.chromium.agent'
         minSdk 24
         targetSdk 35
         versionCode ((System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger() + 100)
