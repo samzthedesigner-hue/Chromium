@@ -57,7 +57,10 @@ import java.net.*;
                 .put("delay_hours", new JSONObject().put("type", "integer").put("description",
                 "Hours before execution, from 0 to 43800"))
                 .put("cadence", new JSONObject().put("type", "string").put("enum", new JSONArray()
-                .put("once").put("daily").put("weekly")))
+                .put("once").put("daily").put("weekly").put("interval")))
+                .put("interval_minutes", new JSONObject().put("type", "integer").put("minimum", 1)
+                .put("maximum", 2628000).put("description",
+                "Repeat interval in minutes when cadence is interval; minimum 1 minute."))
                 .put("priority", new JSONObject().put("type", "string").put("enum", new JSONArray()
                 .put("low").put("normal").put("high").put("urgent")))
                 .put("depends_on", new JSONObject().put("type", "array").put("items", new JSONObject
@@ -335,10 +338,14 @@ import java.net.*;
                         "Task delay must be between 0 and 43,800 hours (five years).");
                 JSONArray dependencies = a.optJSONArray("depends_on");
                 if (dependencies == null)dependencies = new JSONArray();
+                String cadence = a.optString("cadence", "once");
+                long intervalMillis = a.optLong("interval_minutes", 0L)*60000L;
+                if ("interval".equals(cadence) && intervalMillis < 60000L)throw new Exception(
+                        "For interval recurrence, provide interval_minutes of at least 1.");
                 JSONObject t = new TaskQueue(store.context, store).enqueue(a.getString("title"),
                         a.getString("prompt"), System.currentTimeMillis()+hours*3600000L+5000,
-                        a.optString("cadence", "once"), a.optString("priority", "normal"),
-                        dependencies, a.optString("project", ""));
+                        cadence, a.optString("priority", "normal"), dependencies,
+                        a.optString("project", ""), intervalMillis);
                 return "Task queued: "+t.toString();
             }
             if (name.equals("list_tasks"))return new TaskQueue(store.context, store).list().toString
