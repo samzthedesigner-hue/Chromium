@@ -54,7 +54,8 @@ abstract class VoiceScreen extends PluginScreen {
                 if (tts.setVoice(v) == TextToSpeech.SUCCESS) {
                     prefs.edit().putString("tts_voice", v.getName()).putString("tts_engine",
                             "android").apply();
-                    status.setText("Speech voice selected: "+v.getName());
+                    status.setText("Speech voice selected and saved: "+v.getName());
+                    refreshSpeechVoiceSetting();
                     tts.speak("Hello Sir. This is a preview of the selected voice.",
                             TextToSpeech.QUEUE_FLUSH, null, "chromium-voice-preview");
                 } else status.setText("Could not select this voice.");
