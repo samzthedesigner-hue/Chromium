@@ -39,10 +39,8 @@ import java.util.Date;
                 "rations that save a new copy. ") +
                 ("Python is interpreted through a restricted AST allowlist wit" +
                 "h no imports, attributes, filesystem, network, Java or Andro" + "id access; ") +
-                ("JavaScript uses Rhino safe standard objects. Use Markdown ta" +
-                "bles when they improve comparisons. When a visual bar chart " + "helps, ") +
-                ("emit a fenced chart block with one label,value pair per line" +
-                ". For simple flow diagrams, emit Mermaid flowchart TD syntax" +
+                ("JavaScript uses Rhino safe standard objects. Use Markdown tables only when they improve tabular comparisons. Never turn plugin or adapter search results, tool directories, service lists or discovery results into charts or graphs; present them as readable named lists with concise descriptions. Create charts only when the user explicitly asks for a chart of numeric data. ") +
+                ("For simple flow diagrams, emit Mermaid flowchart TD syntax" +
                 " with labeled nodes and --> edges. Use analyze_media for loc" +
                 "al image, audio transcription and video-frame ") +
                 ("understanding, and ocr_file for image or PDF text extraction" +
