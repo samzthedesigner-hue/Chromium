@@ -1,0 +1,18 @@
+name: Unpack ZIP
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o Chromium_full.zip -d /tmp/x
+          rsync -a --exclude '.github/workflows' /tmp/x/Chromium-main/ ./
+          rm Chromium_full.zip
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git commit -m "Unpack Chromium update"
+          git push
