@@ -107,12 +107,17 @@ import java.util.concurrent.TimeUnit;
             queue.update(taskId, "completed", result);
             notifyResult("Completed: "+task.optString("title"));
             String cadence = task.optString("cadence", "once");
-            if ("daily".equals(cadence) || "weekly".equals(cadence)) {
-                long next = System.currentTimeMillis()+("daily".equals(cadence) ?
-                        86400000L:604800000L);
-                queue.enqueue(task.optString("title"), task.optString("prompt"), next, cadence,
-                        task.optString("priority", "normal"), task.optJSONArray("dependsOn"),
-                        task.optString("project", ""));
+            if ("daily".equals(cadence) || "weekly".equals(cadence) ||
+                    "interval".equals(cadence)) {
+                long interval = task.optLong("intervalMillis",
+                        "daily".equals(cadence) ? 86400000L :
+                        "weekly".equals(cadence) ? 604800000L : 0L);
+                if (interval >= 60000L) {
+                    long next = System.currentTimeMillis()+interval;
+                    queue.enqueue(task.optString("title"), task.optString("prompt"), next, cadence,
+                            task.optString("priority", "normal"), task.optJSONArray("dependsOn"),
+                            task.optString("project", ""), interval);
+                }
             }
             queue.scheduleNextDue(triggerId);
             return Result.success();
