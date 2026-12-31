@@ -35,8 +35,7 @@ abstract class VoiceScreen extends PluginScreen {
         }
         try {
             java.util.ArrayList<android.speech.tts.Voice> voices = new java.util.ArrayList<>();
-            for (android.speech.tts.Voice v:tts.getVoices())if (v.getLocale() != null && "en"
-                    .equalsIgnoreCase(v.getLocale().getLanguage()))voices.add(v);
+            for (android.speech.tts.Voice v:tts.getVoices())if (v.getLocale() != null)voices.add(v);
             if (voices.isEmpty()) {
                 status.setText(("No installed English TTS voices found. Install an English vo" +
                         "ice in Android Text-to-Speech settings."));
@@ -48,7 +47,7 @@ abstract class VoiceScreen extends PluginScreen {
                 names[i] = v.getName()+" \u00b7 "+v.getLocale().toLanguageTag()+(
                         v.isNetworkConnectionRequired() ? " \u00b7 network":" \u00b7 local");
             }
-            new AlertDialog.Builder(this).setTitle("Installed English voices").setItems(names, (d, i)
+            new AlertDialog.Builder(this).setTitle("Installed Android voices").setItems(names, (d, i)
                     -> {
                 android.speech.tts.Voice v = voices.get(i);
                 if (tts.setVoice(v) == TextToSpeech.SUCCESS) {
