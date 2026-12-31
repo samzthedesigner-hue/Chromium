@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace 'com.aegis.chat'
+    namespace 'com.chromium.agent'
     compileSdk 35
 
     defaultConfig {
