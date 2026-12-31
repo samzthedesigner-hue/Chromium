@@ -504,4 +504,42 @@ import org.junit.runner.RunWith;
                 new org.json.JSONObject().put("type", "string").put("x-mcp-header", "bad header"))));
         assertFalse(McpClient.isValidToolDefinition(invalidName));
     }
+    @Test public void savedChatsCanBeDeletedWithoutTouchingOtherStorage() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        Store store = new Store(context);
+        String id = "delete-smoke-" + java.util.UUID.randomUUID();
+        File saved = store.safe(store.chats, id + ".json");
+        try {
+            store.saveChat(id, new org.json.JSONObject().put("title", "Delete smoke")
+                    .put("messages", new org.json.JSONArray()));
+            assertTrue(saved.isFile());
+            assertTrue(store.deleteChat(saved));
+            assertFalse(saved.exists());
+            try {
+                store.deleteChat(new File(store.files, "unrelated.txt"));
+                fail("A workspace file must never be accepted as a chat.");
+            } catch (SecurityException expected) {
+                assertTrue(expected.getMessage().contains("Invalid"));
+            }
+        } finally {
+            saved.delete();
+        }
+    }
+    @Test public void currentDateAndTimeToolsReturnDeviceLocalValues() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        Tools tools = new Tools(new Store(context), what -> false);
+        assertTrue(tools.run("get_current_date", "{}").length() > 5);
+        assertTrue(tools.run("get_current_time", "{}").contains("UTC"));
+        String combined = tools.run("get_current_datetime", "{}");
+        assertTrue(combined.contains("timezone"));
+        assertTrue(combined.contains("iso_8601_local"));
+    }
+    @Test public void backgroundTaskNotificationsUseDistinctIds() {
+        int first = TaskWorker.notificationIdFor("task-one");
+        int second = TaskWorker.notificationIdFor("task-two");
+        assertNotEquals(first, second);
+        assertTrue(first > 0);
+        assertTrue(second > 0);
+    }
+
 }
