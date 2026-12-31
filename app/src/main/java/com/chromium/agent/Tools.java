@@ -89,6 +89,9 @@ import java.net.*;
             a.put(def("list_speech_voices", "List the bundled voice and Android voices currently available on this device."));
             a.put(def("set_speech_voice", "Switch Chromium's spoken reply voice. Use bundled_joe for the bundled offline American male voice, android for the Android system default, or an exact Android voice ID returned by list_speech_voices. The selection is saved in app settings.", "voice"));
         }
+        a.put(def("get_current_date", "Get the device's current local calendar date and timezone."));
+        a.put(def("get_current_time", "Get the device's current local time, timezone and UTC offset."));
+        a.put(def("get_current_datetime", "Get the device's current local date and time with timezone and UTC offset."));
         a.put(def("remember", "Save a non-sensitive lasting user fact", "fact"));
         a.put(def("memory_list", "List saved persistent memory facts and their IDs"));
         a.put(def("memory_forget", "Forget one saved memory fact by its ID", "id"));
@@ -242,9 +245,39 @@ import java.net.*;
                 "tool-finish", name, resource.isEmpty() ? summary:resource, outcome);
         return result;
     }
+    private String currentDateTime(String mode) {
+        java.util.Date now = new java.util.Date();
+        java.util.TimeZone zone = java.util.TimeZone.getDefault();
+        java.util.Locale locale = java.util.Locale.getDefault();
+        java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", locale);
+        java.text.SimpleDateFormat time = new java.text.SimpleDateFormat("h:mm:ss a", locale);
+        java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", locale);
+        date.setTimeZone(zone);
+        time.setTimeZone(zone);
+        iso.setTimeZone(zone);
+        String offset = iso.format(now);
+        offset = offset.substring(offset.length() - 5);
+        String zoneName = zone.getDisplayName(zone.inDaylightTime(now), java.util.TimeZone.SHORT, locale);
+        JSONObject result = new JSONObject();
+        try {
+            result.put("date", date.format(now));
+            result.put("time", time.format(now));
+            result.put("timezone", zone.getID() + " (" + zoneName + ")");
+            result.put("utc_offset", offset.substring(0, 3) + ":" + offset.substring(3));
+            result.put("iso_8601_local", iso.format(now));
+        } catch (Exception ignored) {}
+        if ("date".equals(mode)) return result.optString("date") + " (" +
+                result.optString("timezone") + ")";
+        if ("time".equals(mode)) return result.optString("time") + " " +
+                result.optString("timezone") + ", UTC" + result.optString("utc_offset");
+        return result.toString();
+    }
     private String runInternal(String name, String raw) {
         try {
             JSONObject a = new JSONObject(raw == null || raw.isEmpty() ? "{}":raw);
+            if (name.equals("get_current_date")) return currentDateTime("date");
+            if (name.equals("get_current_time")) return currentDateTime("time");
+            if (name.equals("get_current_datetime")) return currentDateTime("datetime");
             if (name.equals("list_speech_voices")) {
                 return voiceControl == null ? "Voice switching is available only in an active foreground chat.":
                         voiceControl.listVoices();
