@@ -44,6 +44,7 @@ import java.util.*;
         scoped = getObject("tool_permissions", tool);
         if (scoped != null)return scoped;
         if (isReadOnlyTool(tool))return "read";
+        if ("set_speech_voice".equals(tool))return "allow";
         if ("write_file".equals(tool) || "library_import_workspace".equals(tool))return "allow";
         if ((AUTONOMOUS.equals(currentMode) || SCHEDULED.equals(currentMode))
                 && ("library_create_folder".equals(tool) || "remember".equals(tool) || "save_image"
@@ -86,7 +87,7 @@ import java.util.*;
         return read("task_permissions");
     }
     public static boolean isReadOnlyTool(String name) {
-        return Arrays.asList("memory_list", "list_files", "read_file", "fetch_url", "web_search",
+        return Arrays.asList("memory_list", "list_speech_voices", "list_files", "read_file", "fetch_url", "web_search",
                 "image_search",
                 "calculate", "run_code", "csv_summary", "csv_read", "xlsx_read", "json_query",
                 "library_search", "ocr_file",
