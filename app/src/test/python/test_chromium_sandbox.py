@@ -30,13 +30,18 @@ class PythonSandboxTests(unittest.TestCase):
         self.assertEqual(sandbox.run(source), "120\n")
 
     def test_safe_standard_library_imports(self):
-        source = "import math\\nfrom statistics import mean\\nprint(round(math.sqrt(81) + mean([2, 4, 6]), 2))"
+        source = """import math
+from statistics import mean
+print(round(math.sqrt(81) + mean([2, 4, 6]), 2))"""
         self.assertEqual(sandbox.run(source), "13.0\\n")
 
     def test_safe_json_import(self):
-        source = "import json\\ndata = json.loads('\\u007b\\\\"value\\\\u007c\\\\" : 7}')\\nprint(json.dumps(data))"
-        self.assertIn('"value"', sandbox.run(source))
-        self.assertIn("7", sandbox.run(source))
+        source = """import json
+data = json.loads('{"value": 7}')
+print(json.dumps(data))"""
+        output = sandbox.run(source)
+        self.assertIn('"value"', output)
+        self.assertIn("7", output)
 
     def test_unsafe_import_is_blocked(self):
         self.assertIn("not available", sandbox.run("import os"))
