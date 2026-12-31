@@ -34,6 +34,8 @@ import java.util.*;
             if ("deny".equals(get(nested("task_permissions", taskId), tool))
                     || "deny".equals(get(nested("project_permissions", project), tool))
                     || "deny".equals(getObject("tool_permissions", tool)))return "deny";
+            if ("set_speech_voice".equals(tool))return "allow";
+            if (isReadOnlyTool(tool))return "read";
             return "confirm";
         }
         if (tool.startsWith("mcp_") || tool.startsWith("adapter_"))return "inherit";
