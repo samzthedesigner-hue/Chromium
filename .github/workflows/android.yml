@@ -37,7 +37,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      # GitHub-hosted Ubuntu runners already include the Android SDK.
       - name: Install Android SDK packages
         shell: bash
         run: |
@@ -206,10 +205,13 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        # Updated condition: Runs on Tags OR Manual Dispatch OR Push to Main
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v3.9.0-test.{0}', github.run_number) }}
+          # Dynamic tag name: Uses actual tag if tagged, otherwise generates a test version number
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v3.9.0-build.{0}', github.run_number) }}
+          # Mark as prelease if it's not an official tag
           prerelease: ${{ !startsWith(github.ref, 'refs/tags/v') }}
           generate_release_notes: true
           files: |
