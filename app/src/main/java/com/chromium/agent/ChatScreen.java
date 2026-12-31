@@ -407,6 +407,7 @@ abstract class ChatScreen extends MainBase {
             status.setText("Could not prepare chat history: "+e.getMessage());
             return;
         }
+        beginLiveSpeech();
         Tools tool = new Tools(store, this::confirm);
         new Thread(() -> {
             String answer;
@@ -456,6 +457,7 @@ abstract class ChatScreen extends MainBase {
                     @Override public void token(String chunk) {
                         runOnUiThread(() -> {
                             streamingText.append(chunk);
+                            speakStreamToken(chunk);
                             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
                         });
                     }
@@ -468,6 +470,7 @@ abstract class ChatScreen extends MainBase {
                 agent = null;
                 send.setText("Send");
                 status.setText("");
+                finishLiveSpeech();
                 finishStreaming(streamingCard, result);
             });
         }, "Chromium-Chat").start();
