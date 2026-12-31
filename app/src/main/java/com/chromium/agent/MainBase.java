@@ -38,8 +38,8 @@ abstract class MainBase extends Activity {
     ProgressBar importProgress;
     int importingCount = 0;
     volatile int speechRequest = 0;
-    private final StringBuilder liveSpeechBuffer = new StringBuilder();
-    private final java.util.ArrayDeque<String> pendingLiveSpeech = new java.util.ArrayDeque<>();
+    final StringBuilder liveSpeechBuffer = new StringBuilder();
+    final java.util.ArrayDeque<String> pendingLiveSpeech = new java.util.ArrayDeque<>();
     volatile boolean ttsReady = false;
     void onTtsReady() {
         ttsReady = true;
