@@ -33,6 +33,7 @@ class _Runner:
         self.steps = 0
         self.last = None
         self.functions = {}
+        self.safe_functions = set()
         self.call_depth = 0
         self.builtins = {
             "abs": abs, "round": round, "min": min, "max": max, "sum": sum,
@@ -192,8 +193,8 @@ class _Runner:
                     return self.checked(fn(*args, **kwargs))
                 if node.keywords: raise ValueError("Safe collection methods accept positional arguments only.")
                 return self.call_method(node.func, [self.expression(x) for x in node.args])
-            if not isinstance(node.func, ast.Name) or node.func.id not in self.builtins and node.func.id != "print":
-                raise ValueError("Only approved built-ins, user functions and safe collection methods can be called.")
+            if not isinstance(node.func, ast.Name) or node.func.id not in self.builtins and node.func.id not in self.safe_functions and node.func.id != "print":
+                raise ValueError("Only approved built-ins, imported safe functions, user functions and safe collection methods can be called.")
             args = [self.expression(x) for x in node.args]
             kwargs = {}
             for kw in node.keywords:
@@ -377,7 +378,9 @@ class _Runner:
             for item in node.names:
                 if item.name == "*" or item.asname and item.asname.startswith("_"):
                     raise ValueError("Wildcard and private imports are blocked.")
-                self.env[item.asname or item.name] = module.get(item.name)
+                imported_name = item.asname or item.name
+                self.env[imported_name] = module.get(item.name)
+                self.safe_functions.add(imported_name)
         elif isinstance(node, ast.Expr):
             self.last = self.expression(node.value)
         elif isinstance(node, ast.Assign):
