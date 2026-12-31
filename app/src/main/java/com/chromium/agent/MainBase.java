@@ -51,7 +51,9 @@ abstract class MainBase extends Activity {
     void beginLiveSpeech() {
         liveSpeechBuffer.setLength(0);
         pendingLiveSpeech.clear();
-        pendingOfflineSpeech.clear();
+        synchronized (pendingOfflineSpeech) {
+            pendingOfflineSpeech.clear();
+        }
         stopSpeechPlayback();
         if (tts != null && ttsReady) tts.stop();
     }
@@ -135,7 +137,8 @@ abstract class MainBase extends Activity {
                             new java.util.concurrent.CountDownLatch(1);
                     offlinePlaybackFinished = finished;
                     runOnUiThread(() -> {
-                        if (isFinishing() || !"offline_american_male".equals(
+                        if (isFinishing() || finished.getCount() == 0 ||
+                                !"offline_american_male".equals(
                                 prefs.getString("tts_engine", "offline_american_male"))) {
                             audio.delete();
                             finished.countDown();
