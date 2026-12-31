@@ -850,8 +850,33 @@ import java.util.Locale;
             int code = connection.getResponseCode();
             if (code >= 300 && code<400)throw new Exception(
                     "Adapter manifest redirects are blocked.");
-            if (code >= 400)throw new Exception("HTTP "+code);
-            return new JSONObject(Store.readStream(connection.getInputStream(), 500000));
+            if (code >= 400) {
+                String errorBody = Store.readStream(connection.getErrorStream(), 12000);
+                throw new Exception("Manifest server returned HTTP "+code+
+                        (errorBody.isEmpty() ? ".":" · "+errorBody.substring(0,
+                        Math.min(errorBody.length(), 240))));
+            }
+            String body = Store.readStream(connection.getInputStream(), 500000);
+            String trimmed = body == null ? "":body.trim();
+            String contentType = connection.getContentType();
+            if (trimmed.startsWith("<") || (contentType != null &&
+                    contentType.toLowerCase(Locale.US).contains("text/html"))) {
+                String pageTitle = "";
+                java.util.regex.Matcher title = java.util.regex.Pattern.compile(
+                        "(?is)<title[^>]*>(.*?)</title>").matcher(trimmed);
+                if (title.find())pageTitle = title.group(1).replaceAll("\\s+", " ").trim();
+                throw new Exception("This link returned an HTML webpage"+
+                        (pageTitle.isEmpty() ? "":" (“"+pageTitle+"”)")+
+                        ", not a Chromium JSON plugin manifest. Choose a direct HTTPS URL to a raw .json manifest.");
+            }
+            try {
+                JSONObject parsed = new JSONObject(trimmed);
+                if (!parsed.has("id") || !parsed.has("actions"))
+                    throw new Exception("JSON response is not a supported REST adapter manifest: required id and actions fields are missing.");
+                return parsed;
+            } catch (org.json.JSONException invalidJson) {
+                throw new Exception("The URL did not return valid JSON. Use a direct HTTPS link to a JSON plugin manifest.");
+            }
         }  finally {
             connection.disconnect();
         }
