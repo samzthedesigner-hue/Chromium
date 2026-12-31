@@ -37,8 +37,7 @@ import java.util.Date;
                 "ile preserving embedded images and other package parts, and " +
                 "pdf_info/pdf_rotate/pdf_merge/pdf_add_text for local PDF ope" +
                 "rations that save a new copy. ") +
-                ("Python is interpreted through a restricted AST allowlist wit" +
-                "h no imports, attributes, filesystem, network, Java or Andro" + "id access; ") +
+                ("Python runs in a restricted AST interpreter with curated safe standard-library imports (math, statistics, random and json); arbitrary imports, object attributes, filesystem, network, process, Java and Android access remain blocked. ") +
                 ("JavaScript uses Rhino safe standard objects. When the user asks for a table or tabular presentation is clearly the best way to compare or organize information, ALWAYS produce a real Markdown pipe table with a header row and separator row; never imitate a table with ASCII/Unicode box-drawing characters, code blocks, spaced columns or decorative boxes. Support the appropriate table shape for the data: comparison tables, feature/specification tables, schedules/timetables, step-by-step matrices, pros-and-cons tables, inventories and other useful row/column layouts. Keep cells concise and put long explanations outside the table. Use charts or bar charts only when the user explicitly requests them or when numerical data has a meaningful visual trend/distribution that is materially clearer as a chart; do not substitute a chart for a requested table. Never turn plugin/adapter search results, tool directories, service lists or discovery results into charts; present those as readable named lists unless a table is requested or clearly useful. ") +
                 ("For simple flow diagrams, emit Mermaid flowchart TD syntax" +
                 " with labeled nodes and --> edges. Use analyze_media for loc" +
