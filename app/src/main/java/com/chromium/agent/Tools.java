@@ -340,6 +340,8 @@ import java.net.*;
                 if (dependencies == null)dependencies = new JSONArray();
                 String cadence = a.optString("cadence", "once");
                 long intervalMillis = a.optLong("interval_minutes", 0L)*60000L;
+                if ("daily".equals(cadence))intervalMillis = 86400000L;
+                if ("weekly".equals(cadence))intervalMillis = 604800000L;
                 if ("interval".equals(cadence) && intervalMillis < 60000L)throw new Exception(
                         "For interval recurrence, provide interval_minutes of at least 1.");
                 JSONObject t = new TaskQueue(store.context, store).enqueue(a.getString("title"),
