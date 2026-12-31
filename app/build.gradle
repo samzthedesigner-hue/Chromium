@@ -42,6 +42,11 @@ android {
         }
     }
 
+    lint {
+        // Do not analyze Android instrumentation-test sources; emulator tests are intentionally removed.
+        checkTestSources = false
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
