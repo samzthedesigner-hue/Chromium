@@ -29,7 +29,6 @@ import android.graphics.Typeface;
                 out.append(line).append("\n");
                 continue;
             }
-            }
             int st = out.length();
             out.append(line).append("\n");
             if (line.startsWith("#")) {
