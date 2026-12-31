@@ -24,7 +24,7 @@ final class UpdateManager {
     private static final String API = "https://api.github.com/repos/samzthedesigner-hue/Chromium/releases?per_page=20";
     private static final String PREFS = "chromium_updates";
     private static final String PENDING = "pending_apk";
-    private static final long MAX_APK = 180L * 1024L * 1024L;
+    private static final long MAX_APK = 150L * 1024L * 1024L;
 
     interface Callback { void done(Release release, Exception error); }
 
@@ -77,7 +77,7 @@ final class UpdateManager {
                 }
             }
             if(apkUrl!=null && checksumUrl!=null) {
-                if(size>MAX_APK)throw new IOException("Release APK exceeds Chromium's 180 MiB safety limit.");
+                if(size>MAX_APK)throw new IOException("Release APK exceeds Chromium's 150 MiB safety limit.");
                 return new Release(tag,apkUrl,apkName,checksumUrl,checksumName,code,size);
             }
         }
