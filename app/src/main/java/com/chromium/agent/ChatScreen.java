@@ -397,6 +397,34 @@ abstract class ChatScreen extends MainBase {
         persistMessage(role, text);
         bubble(text, role.equals("user"));
     }
+    private boolean handleLocalVoiceCommand(String text) {
+        if (!(this instanceof VoiceScreen) || text == null)return false;
+        String trimmed = text.trim();
+        if (trimmed.matches("(?is).*(?:list|show|available).*voices?.*")) {
+            add("user", trimmed);
+            add("assistant", ((VoiceScreen)this).listSpeechVoicesForAgent());
+            status.setText("Available speech voices.");
+            return true;
+        }
+        java.util.regex.Matcher explicit = java.util.regex.Pattern.compile(
+                "(?i)^\\s*(?:please\\s+)?(?:switch|change|set|use)\\s+" +
+                "(?:(?:the|my)\\s+)?(?:speech\\s+)?voice(?:\\s+(?:to|as))?\\s+(.+?)\\s*[.!?]*\\s*$")
+                .matcher(trimmed);
+        java.util.regex.Matcher simple = java.util.regex.Pattern.compile(
+                "(?i)^\\s*(?:please\\s+)?(?:switch|change|set|use)\\s+(?:to\\s+)?" +
+                "(?:the\\s+)?(?:bundled(?:\\s+American\\s+male)?(?:\\s+voice)?|" +
+                "offline(?:\\s+voice)?|Joe(?:\\s+voice)?|Android(?:\\s+system)?(?:\\s+voice)?)\\s*[.!?]*\\s*$")
+                .matcher(trimmed);
+        String requested = explicit.matches() ? explicit.group(1) : simple.matches() ?
+                trimmed.replaceFirst("(?i)^\\s*(?:please\\s+)?(?:switch|change|set|use)\\s+" +
+                "(?:to\\s+)?", "").replaceFirst("(?i)^the\\s+", "").replaceFirst(
+                "(?i)\\s+voice\\s*$", "") : null;
+        if (requested == null || requested.trim().isEmpty())return false;
+        add("user", trimmed);
+        add("assistant", ((VoiceScreen)this).setSpeechVoiceFromAgent(requested.trim()));
+        status.setText("Speech voice updated.");
+        return true;
+    }
     void send() {
         if (agent != null) {
             agent.cancel();
@@ -405,6 +433,10 @@ abstract class ChatScreen extends MainBase {
         }
         String text = input.getText().toString().trim();
         if (text.isEmpty() && pendingAttachments.isEmpty())return;
+        if (pendingAttachments.isEmpty() && handleLocalVoiceCommand(text)) {
+            input.setText("");
+            return;
+        }
         if (groqKey().isEmpty()) {
             settings();
             return;
