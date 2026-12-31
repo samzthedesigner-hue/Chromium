@@ -251,9 +251,11 @@ abstract class VoiceScreen extends PluginScreen {
     }
     private String setSpeechVoiceOnUi(String requested) {
         if (requested == null)return "Voice selection was not provided.";
-        String choice = requested.trim();
+        String choice = requested.trim().replaceFirst("(?i)\\s+voice$", "").trim();
         if (choice.equalsIgnoreCase("bundled_joe") || choice.equalsIgnoreCase("joe") ||
-                choice.equalsIgnoreCase("bundled") || choice.equalsIgnoreCase("offline")) {
+                choice.equalsIgnoreCase("bundled") || choice.equalsIgnoreCase("offline") ||
+                choice.equalsIgnoreCase("bundled american male") ||
+                choice.equalsIgnoreCase("american male")) {
             prefs.edit().putString("tts_engine", "offline_american_male").remove("tts_voice").apply();
             stopSpeechPlayback();
             refreshSpeechVoiceSetting();
