@@ -16,10 +16,14 @@ import java.io.*;
 import java.util.concurrent.CountDownLatch;
 abstract class VoiceScreen extends PluginScreen {
     private final StringBuilder liveSpeechBuffer = new StringBuilder();
+    private final java.util.ArrayDeque<String> pendingLiveSpeech = new java.util.ArrayDeque<>();
     volatile boolean ttsReady = false;
+    void onTtsReady() {
+        ttsReady = true;
+        while (!pendingLiveSpeech.isEmpty())queueLiveSpeech(pendingLiveSpeech.removeFirst());
+    }
     void beginLiveSpeech() {
-        liveSpeechBuffer.setLength(0);
-        if (tts != null && ttsReady) tts.stop();
+        liveSpeechBuffer.setLength(0);\n        pendingLiveSpeech.clear();\n        if (tts != null && ttsReady) tts.stop();
     }
     void speakStreamToken(String token) {
         if (!prefs.getBoolean("speak_streamed_replies", true) || token == null || token.isEmpty())return;
@@ -52,7 +56,11 @@ abstract class VoiceScreen extends PluginScreen {
         if (!rest.isEmpty())queueLiveSpeech(rest);
     }
     private void queueLiveSpeech(String text) {
-        if (tts == null || !ttsReady || isFinishing())return;
+        if (isFinishing())return;
+        if (tts == null || !ttsReady) {
+            pendingLiveSpeech.addLast(text);
+            return;
+        }
         for (int start=0; start<text.length();) {
             int end=Math.min(text.length(), start+260);
             if (end<text.length()) {
@@ -204,8 +212,7 @@ abstract class VoiceScreen extends PluginScreen {
         }
     }
     void stopSpeech() {
-        speechRequest++;
-        stopSpeechPlayback();
+        speechRequest++;\n        pendingLiveSpeech.clear();\n        liveSpeechBuffer.setLength(0);\n        stopSpeechPlayback();
         if (tts != null)tts.stop();
         status.setText("Speech stopped.");
     }
