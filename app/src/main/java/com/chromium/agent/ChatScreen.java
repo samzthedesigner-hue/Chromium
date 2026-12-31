@@ -135,6 +135,68 @@ abstract class ChatScreen extends MainBase {
             case"Settings":settings();
         }
     }
+    void showProjects() {
+        try {
+            JSONArray all=tasks.list();
+            java.util.TreeMap<String,Integer> counts=new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            for(int i=0;i<all.length();i++) {
+                JSONObject task=all.optJSONObject(i);
+                if(task==null)continue;
+                String project=task.optString("project","").trim();
+                if(!project.isEmpty())counts.put(project,counts.containsKey(project)?counts.get(project)+1:1);
+            }
+            if(counts.isEmpty()) {
+                new AlertDialog.Builder(this).setTitle("Projects")
+                        .setMessage("No project workspaces yet. Create one by scheduling a task and entering a Project / workspace name.")
+                        .setPositiveButton("Schedule project task",(d,w)->research())
+                        .setNegativeButton("Close",null).show();
+                return;
+            }
+            String[] names=counts.keySet().toArray(new String[0]);
+            String[] rows=new String[names.length];
+            for(int i=0;i<names.length;i++)rows[i]=names[i]+"  ·  "+counts.get(names[i])+" task(s)";
+            new AlertDialog.Builder(this).setTitle("Projects · "+names.length)
+                    .setItems(rows,(d,index)->showProjectTasks(names[index]))
+                    .setPositiveButton("Schedule task",(d,w)->research())
+                    .setNegativeButton("Close",null).show();
+        } catch(Exception e) {
+            status.setText("Could not load projects: "+e.getMessage());
+        }
+    }
+
+    private void showProjectTasks(String project) {
+        try {
+            JSONArray all=tasks.list();
+            java.util.ArrayList<JSONObject> matches=new java.util.ArrayList<>();
+            for(int i=0;i<all.length();i++) {
+                JSONObject task=all.optJSONObject(i);
+                if(task!=null && project.equalsIgnoreCase(task.optString("project","").trim()))matches.add(task);
+            }
+            String[] rows=new String[matches.size()];
+            for(int i=0;i<matches.size();i++) {
+                JSONObject task=matches.get(i);
+                rows[i]=task.optString("title")+"  ·  "+task.optString("state")+"  ·  "+task.optString("priority","normal");
+            }
+            new AlertDialog.Builder(this).setTitle(project+" · "+matches.size()+" task(s)")
+                    .setItems(rows,(d,index)->showProjectTaskDetails(matches.get(index)))
+                    .setPositiveButton("Schedule task",(d,w)->research())
+                    .setNegativeButton("Back",(d,w)->showProjects()).show();
+        } catch(Exception e) {
+            status.setText("Could not open project: "+e.getMessage());
+        }
+    }
+
+    private void showProjectTaskDetails(JSONObject task) {
+        try {
+            JSONObject details=new JSONObject(task.toString());
+            details.remove("messages");
+            new AlertDialog.Builder(this).setTitle(task.optString("title"))
+                    .setMessage(details.toString(2)).setPositiveButton("Close",null).show();
+        } catch(Exception e) {
+            status.setText(e.getMessage());
+        }
+    }
+
     void bubble(String text, boolean user) {
         LinearLayout card = messageCard(user);
         renderRich(card, text);
