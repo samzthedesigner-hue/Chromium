@@ -174,7 +174,7 @@ jobs:
             exit 1
           fi
 
-      - name: Enforce 180 MiB APK limit
+      - name: Enforce 150 MiB APK limit
         shell: bash
         run: |
           set -euo pipefail
@@ -186,9 +186,9 @@ jobs:
           for apk in "${apks[@]}"; do
             bytes=$(stat -c '%s' "$apk")
             echo "$apk: $bytes bytes"
-            # 180 MiB = 180 * 1024 * 1024 = 188,743,680 bytes
-            if [ "$bytes" -gt 188743680 ]; then
-              echo "APK exceeds the 180 MiB limit: $apk"
+            # 150 MiB = 150 * 1024 * 1024 = 157,286,400 bytes
+            if [ "$bytes" -gt 157286400 ]; then
+              echo "APK exceeds the 150 MiB limit: $apk"
               exit 1
             fi
           done
